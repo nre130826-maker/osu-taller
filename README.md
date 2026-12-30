@@ -38,4 +38,10 @@ La columna `Modelo3D` de Opciones le dice al visor cómo dibujar cada estilo:
 `textura=cuadros`, `capitone`, `canales` o `liso`; `cojines=si`; `entera=si` (colchoneta de una sola pieza);
 `brazo=recto`, `curvo` o `ninguno`; `espaldar=fijo` o `reclinable`. Vacía, el estilo se guarda pero no cambia el 3D.
 
+## Despiece
+
+La pestaña **Despiece** muestra el mueble por etapas: esqueleto, suspensión, espumado y tapizado. Al tocar una pieza se puede agregar
+madera o espuma en ese punto, unirla, duplicarla, quitarla o cambiar sus medidas. Los cambios se guardan en la columna `Despiece`
+de la ficha. Los de un esqueleto pasan a todos sus productos.
+
 Las fotos quedan en `Esencial Taller/Esqueletos/<nombre>` y `Esencial Taller/Productos/<nombre>`. Borrar una foto la manda a la papelera de Drive.

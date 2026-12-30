@@ -12,15 +12,15 @@
 var PEDIR_CLAVE = false;
 
 var HOJAS = {
-  Esqueletos: ['ID', 'Nombre', 'Tipo', 'Estructura', 'Brazo', 'Puestos', 'Ancho', 'Alto', 'Fondo', 'Notas', 'Estado', 'Carpeta', 'Creado', 'Actualizado', 'Usuario'],
-  Productos: ['ID', 'Nombre', 'IDEsqueleto', 'Etapa', 'Asiento', 'Espaldar', 'Tela', 'Color', 'Pedido', 'Notas', 'Estado', 'Carpeta', 'Creado', 'Actualizado', 'Usuario'],
+  Esqueletos: ['ID', 'Nombre', 'Tipo', 'Estructura', 'Brazo', 'Puestos', 'Ancho', 'Alto', 'Fondo', 'Notas', 'Estado', 'Carpeta', 'Creado', 'Actualizado', 'Usuario', 'Despiece'],
+  Productos: ['ID', 'Nombre', 'IDEsqueleto', 'Etapa', 'Asiento', 'Espaldar', 'Tela', 'Color', 'Pedido', 'Notas', 'Estado', 'Carpeta', 'Creado', 'Actualizado', 'Usuario', 'Despiece'],
   Fotos: ['ID', 'Ficha', 'IDFicha', 'Etapa', 'Archivo', 'IDDrive', 'Enlace', 'Fecha', 'Usuario'],
   Opciones: ['Grupo', 'Nombre', 'Modelo3D', 'Orden']
 };
 var NUMERICAS = ['Puestos', 'Ancho', 'Alto', 'Fondo', 'Orden'];
 var EDITABLES = {
-  Esqueletos: ['Nombre', 'Tipo', 'Estructura', 'Brazo', 'Puestos', 'Ancho', 'Alto', 'Fondo', 'Notas', 'Estado'],
-  Productos: ['Nombre', 'IDEsqueleto', 'Etapa', 'Asiento', 'Espaldar', 'Tela', 'Color', 'Pedido', 'Notas', 'Estado']
+  Esqueletos: ['Nombre', 'Tipo', 'Estructura', 'Brazo', 'Puestos', 'Ancho', 'Alto', 'Fondo', 'Notas', 'Estado', 'Despiece'],
+  Productos: ['Nombre', 'IDEsqueleto', 'Etapa', 'Asiento', 'Espaldar', 'Tela', 'Color', 'Pedido', 'Notas', 'Estado', 'Despiece']
 };
 var ETAPAS = ['Esqueleto', 'Suspensión', 'Espumado', 'Tapizado', 'Terminado'];
 var OPCIONES = [
@@ -198,17 +198,24 @@ function tabla_(n) {
   var v = sh.getDataRange().getValues(), H = v[0].map(String);
   var leer = function (x) { return x instanceof Date ? Utilities.formatDate(x, 'America/Bogota', 'yyyy-MM-dd HH:mm:ss') : typeof x === 'string' ? x.replace(/^'(?=[=+\-@])/, '') : x; };
   var filas = v.slice(1).map(function (r, i) { var o = { _fila: i + 2 }; H.forEach(function (h, j) { if (h) o[h] = leer(r[j]); }); return o; }).filter(function (o) { return o.ID || o.Grupo; });
+  // agrega las columnas que falten en un Sheet creado con una versión anterior
+  var columnas = function (c) { Object.keys(c).forEach(function (k) { if (H.indexOf(k) >= 0 || HOJAS[n].indexOf(k) < 0) return; H.push(k); if (sh.getMaxColumns() < H.length) sh.insertColumnAfter(sh.getMaxColumns()); if (NUMERICAS.indexOf(k) < 0) sh.getRange(1, H.length, sh.getMaxRows(), 1).setNumberFormat('@'); sh.getRange(1, H.length).setValue(k).setFontWeight('bold').setBackground('#14284f').setFontColor('#ffffff'); }); };
   return {
     hoja: sh, filas: filas,
     buscar: function (id) { return filas.filter(function (r) { return String(r.ID) === String(id); })[0]; },
-    cambiar: function (r, c) { Object.keys(c).forEach(function (k) { var j = H.indexOf(k); if (j >= 0) sh.getRange(r._fila, j + 1).setValue(seguro_(c[k])); }); },
-    agregar: function (c) { sh.getRange(sh.getLastRow() + 1, 1, 1, H.length).setValues([H.map(function (h) { return h in c ? seguro_(c[h]) : ''; })]); }
+    cambiar: function (r, c) { columnas(c); Object.keys(c).forEach(function (k) { var j = H.indexOf(k); if (j >= 0) sh.getRange(r._fila, j + 1).setValue(seguro_(c[k])); }); },
+    agregar: function (c) { columnas(c); sh.getRange(sh.getLastRow() + 1, 1, 1, H.length).setValues([H.map(function (h) { return h in c ? seguro_(c[h]) : ''; })]); }
   };
 }
 /** Un texto que empieza por =, +, - o @ no debe volverse fórmula. */
 function seguro_(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
 function texto_(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
 function valor_(k, v) {
+  if (k === 'Despiece') { // correcciones del despiece, en JSON
+    v = String(v || ''); if (v.length > 45000) throw new Error('El despiece tiene demasiados cambios.');
+    if (v && !Array.isArray(JSON.parse(v))) throw new Error('Despiece no válido.');
+    return v;
+  }
   if (NUMERICAS.indexOf(k) < 0) return texto_(v, k === 'Notas' ? 3000 : 120);
   if (v === '' || v == null) return '';
   var x = Number(String(v).replace(',', '.'));

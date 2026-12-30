@@ -119,14 +119,20 @@ function dialogo(titulo, cuerpo, boton, ok) {
   const d = $('dlg'), b = el('button', { class: 'main' }, boton);
   d.replaceChildren(el('form', { onsubmit: async (e) => { e.preventDefault(); b.disabled = true; const r = await ok(); b.disabled = false; if (r !== false) d.close(); } }, el('h2', null, titulo), cuerpo, el('div', { class: 'row' }, b, el('button', { type: 'button', onclick: () => d.close() }, 'Cancelar')))); d.showModal();
 }
-function nuevo(t, idE = '') {
+function nuevo(t, idE = '', aDespiece = false) {
   const n = el('input', { required: true, maxlength: 100, placeholder: t === 'E' ? 'Ej.: Sofá Kioto' : 'Ej.: Kioto gris chocolatina' }); let tipo = '', esq = idE;
   const s = t === 'E' ? sel('Tipo', '', (v) => tipo = v) : el('select', { onchange: (e) => esq = e.target.value }, el('option', { value: '' }, 'Sin esqueleto registrado'), D.esqueletos.filter((x) => x.Estado !== 'Archivado').map((x) => { const o = el('option', { value: x.ID }, x.Nombre); o.selected = x.ID === idE; return o; }));
   dialogo(t === 'E' ? 'Nuevo esqueleto' : 'Nuevo producto', [el('label', null, 'Nombre', n), el('label', null, t === 'E' ? 'Tipo de mueble' : 'Esqueleto que usa', s)], 'Crear', async () => {
     const id = t.toLowerCase() + uid(), c = { Nombre: n.value.trim() }; if (!c.Nombre) return false; if (t === 'E') c.Tipo = tipo; else c.IDEsqueleto = esq;
-    try { recibe(await api('guardar', { ficha: t, id, campos: c })); location.hash = `#/${t}/${id}`; } catch (e) { toast('No se creó. ' + motivo(e)); return false; } });
+    try { recibe(await api('guardar', { ficha: t, id, campos: c })); location.hash = aDespiece ? `#/despiece/${t}/${id}` : `#/${t}/${id}`; } catch (e) { toast('No se creó. ' + motivo(e)); return false; } });
 }
 
+/* ───────── Despiece ───────── */
+const EJEMPLOS = ['Silla huevo', 'Sofá fijo de 3 puestos', 'Sofá reclinable', 'Sofá cama sin brazos', 'Sala esquinera', 'Base cama con cabecero', 'Colchón de resortes'];
+// Correcciones que aún no llegan al Sheet: quedan en este aparato hasta que se guarden
+let borr = demo() ? {} : ls.get('taller_borr') || {}, guardando = false, borrT;
+const lista_ = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const cambios = (t, x) => lista_(borr[t + x.ID] ?? x.Despiece);
 /* Traduce las opciones elegidas al modelo 3D */
 function modelo(e, p) {
   const k = {}, lee = (g, n) => { const o = n && D.opciones.find((x) => x.Grupo === g && x.Nombre === n); String(o ? o.Modelo3D : '').split(';').forEach((s) => { const [a, b] = s.split('=').map((z) => z.trim()); if (a && b) k[a] = b; }); };
@@ -134,18 +140,51 @@ function modelo(e, p) {
   if (p) { lee('Asiento', p.Asiento); lee('Espaldar', p.Espaldar); }
   const q = { ...k }; delete q.plantilla; delete q.entera; delete q.cojines; if (k.cojines) q.cojinesSueltos = k.cojines === 'si';
   for (const [a, b] of [['Ancho', 'ancho'], ['Alto', 'alto'], ['Fondo', 'fondo'], ['Puestos', 'puestos']]) if (+e[a] > 0) q[b] = +e[a]; if (p && /^#[0-9a-f]{6}$/i.test(p.Color)) q.color = p.Color;
-  return { plantilla: k.plantilla, nombre: (p || e).Nombre, parametros: q, entera: k.entera === 'si', fase: p ? 3 : 0 };
+  return { clave: p ? 'P' + p.ID : 'E' + e.ID, plantilla: k.plantilla, nombre: (p || e).Nombre, parametros: q, entera: k.entera === 'si', heredados: p ? cambios('E', e) : [], mods: p ? cambios('P', p) : cambios('E', e), fase: p ? 3 : 0 };
 }
-let marco = null, abierto3d = '', vista = null;
+let marco = null, vista = null, actual = null;
+const direccion = (t, x) => { const m = t === 'X' ? { clave: 'X' + x, ejemplo: x, fase: 3 } : t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x); return m && 'despiece.html#m=' + encodeURIComponent(JSON.stringify(m)); };
 /* El visor vive en su propia caja: si se volviera a insertar en la página, se recargaría */
 function tresD(caja, t, x) {
-  const m = t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x), k = t + x.ID;
-  if (!m) { marco = null; caja.replaceChildren(el('p', { class: 's' }, t === 'P' && !x.IDEsqueleto ? 'Elige el esqueleto para ver el producto en 3D.' : 'Este tipo de mueble todavía no tiene modelo 3D.')); return; }
-  if (abierto3d !== k) { marco = null; caja.replaceChildren(el('button', { onclick: () => { abierto3d = k; tresD(caja, t, busca(t, x.ID)); } }, 'Ver en 3D')); return; }
-  const src = 'despiece.html#m=' + encodeURIComponent(JSON.stringify(m));
+  const src = direccion(t, x); actual = t === 'X' ? null : { t, id: x.ID };
+  if (!src) { marco = null; caja.replaceChildren(el('div', { class: 'empty' }, el('p', null, t === 'P' && !busca('E', x.IDEsqueleto) ? 'Este producto no tiene esqueleto. Abre su ficha y elige cuál usa para ver el despiece.' : t === 'E' && !x.Tipo ? 'Elige arriba el tipo de mueble para ver el despiece.' : 'Este tipo de mueble todavía no tiene despiece en 3D. Por ahora funciona con sofás, salas, poltronas y silla huevo.'), el('a', { class: 'btn', href: `#/${t}/${x.ID}` }, 'Abrir la ficha'))); return; }
   if (marco && caja.contains(marco)) { if (marco.dataset.s !== src) marco.contentWindow.location.replace(new URL(src, location.href).href); }
-  else { marco = el('iframe', { title: 'Modelo 3D del mueble', src }); caja.replaceChildren(marco, el('p', { class: 's' }, 'Modelo aproximado según lo que elegiste. No sale de la foto.')); }
+  else { marco = el('iframe', { title: 'Despiece en 3D', src }); caja.replaceChildren(marco); }
   marco.dataset.s = src;
+}
+addEventListener('message', (ev) => {
+  if (!marco || ev.source !== marco.contentWindow || ev.origin !== location.origin || !ev.data) return;
+  if (ev.data.tipo === 'alto') marco.style.height = Math.min(9000, Math.max(300, +ev.data.alto || 0)) + 'px';
+  if (ev.data.tipo === 'despiece' && actual) { const x = busca(actual.t, actual.id); if (!x) return; borr[actual.t + x.ID] = String(ev.data.mods); guardaBorr(); marco.dataset.s = direccion(actual.t, x); clearTimeout(borrT); borrT = setTimeout(subeBorr, 900); }
+});
+const guardaBorr = () => { if (!demo()) ls.set('taller_borr', borr); };
+async function subeBorr() {
+  if (guardando) return; guardando = true;
+  for (const k of Object.keys(borr)) {
+    const v = borr[k], t = k[0], id = k.slice(1); if (!busca(t, id)) continue;
+    try {
+      const d = await api('guardar', { ficha: t, id, campos: { Despiece: v } }), x = (t === 'E' ? d.esqueletos : d.productos).find((y) => y.ID === id);
+      if (!x || String(x.Despiece ?? '') !== v) { toast('El despiece quedó solo en este aparato. Falta publicar la versión nueva de Code.gs.'); break; }
+      if (borr[k] === v) delete borr[k]; guardaBorr(); recibe(d); toast(demo() ? 'Modo de prueba: no se guarda' : 'Despiece guardado');
+    } catch (e) { toast('El despiece quedó en este aparato y se guardará después. ' + motivo(e)); break; }
+  }
+  guardando = false; if (Object.keys(borr).some((k) => busca(k[0], k.slice(1))) && !borrE) { borrE = setTimeout(() => { borrE = 0; subeBorr(); }, 30000); }
+}
+let borrE = 0;
+function despiece(t, id) {
+  const vivos = (l) => l.filter((x) => x.Estado !== 'Archivado');
+  if (!t) { const u = ls.get('taller_ult'), e = u && u[0] !== 'X' && busca(u[0], u[1]) ? u : (vivos(D.esqueletos).filter((x) => modelo(x)).map((x) => ['E', x.ID])[0] || ['X', '0']); [t, id] = e; }
+  const x = t === 'X' ? +id : busca(t, id); if (t === 'X' ? !EJEMPLOS[x] : !x) { t = 'X'; id = '0'; return despiece(t, id); }
+  ls.set('taller_ult', [t, id]);
+  const k = 'D'; if (!vista || vista.k !== k || !$('main').contains(vista.cab)) { const d = () => el('div', { class: 'sec' }); vista = { k, cab: d(), m3: d() }; $('main').replaceChildren(vista.cab, vista.m3); }
+  const op = (v, n) => { const o = el('option', { value: v }, n); o.selected = v === t + '/' + id; return o; }, gr = (n, l) => l.length && el('optgroup', { label: n }, l), g = (c) => (v) => guarda(t, id, { [c]: v }), fs = t === 'X' ? [] : [...fotosDe(t, id), ...(t === 'P' && x.IDEsqueleto ? fotosDe('E', x.IDEsqueleto) : [])];
+  vista.cab.replaceChildren(...[el('div', { class: 'row sp' }, el('h1', null, 'Despiece'), el('button', { onclick: () => nuevo('E', '', true) }, 'Nuevo esqueleto')),
+    el('label', null, 'Mueble', el('select', { onchange: (e) => location.hash = '#/despiece/' + e.target.value }, gr('Esqueletos', vivos(D.esqueletos).map((y) => op('E/' + y.ID, y.Nombre))), gr('Productos', vivos(D.productos).map((y) => op('P/' + y.ID, y.Nombre))), gr('Ejemplos', EJEMPLOS.map((n, i) => op('X/' + i, n))))),
+    t === 'E' && el('div', { class: 'f3', style: 'grid-template-columns:repeat(auto-fit,minmax(150px,1fr))' }, el('label', null, 'Tipo', sel('Tipo', x.Tipo, g('Tipo'))), el('label', null, 'Espaldar', sel('Estructura', x.Estructura, g('Estructura'))), el('label', null, 'Brazo', sel('Brazo', x.Brazo, g('Brazo')))),
+    t === 'P' && elegir('Asiento', 'Asiento', x.Asiento, g('Asiento')), t === 'P' && elegir('Espaldar', 'Estilo del espaldar', x.Espaldar, g('Espaldar')),
+    fs.length > 0 && el('div', { class: 'tira' }, fs.map((f, i) => el('button', { class: 'im', 'aria-label': `Ver foto ${i + 1}, ${f.Etapa}`, onclick: () => abre(f) }, foto(f.ID), el('i', null, f.Etapa)))),
+    el('p', { class: 's' }, t === 'X' ? 'Este es un ejemplo: los cambios no se guardan. Crea un esqueleto para hacer el tuyo.' : 'Elige una etapa, separa las piezas y toca la que quieras corregir. Los cambios se guardan en la ficha' + (t === 'E' ? ' y pasan a los productos que usan este esqueleto.' : '.'))].filter(Boolean));
+  tresD(vista.m3, t, x);
 }
 function fotos(t, x) {
   const l = fotosDe(t, x.ID), k = t + x.ID, et = etapaFoto[k] = etapaFoto[k] || (t === 'E' ? 'Esqueleto' : x.Etapa || 'Esqueleto');
@@ -161,15 +200,15 @@ function ficha(t, id) {
   if (t === 'E') {
     const pr = D.productos.filter((p) => p.IDEsqueleto === id && p.Estado !== 'Archivado');
     izq = [fotos(t, x), el('div', { class: 'sec' }, el('div', { class: 'row sp' }, el('h2', null, 'Productos con este esqueleto'), el('button', { class: 'main', onclick: () => nuevo('P', id) }, 'Armar producto')), pr.length ? el('div', { class: 'grid' }, pr.map((p) => tarjeta('P', p))) : el('p', { class: 's' }, 'Ninguno todavía. Un mismo esqueleto puede tener varios, con distinta colchoneta o estilo.'))];
-    der = [campo(t, x, 'Nombre', 'Nombre'), el('label', null, 'Tipo de mueble', sel('Tipo', x.Tipo, g('Tipo'))), el('div', { class: 'f3', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' }, el('label', null, 'Espaldar', sel('Estructura', x.Estructura, g('Estructura'))), el('label', null, 'Brazo', sel('Brazo', x.Brazo, g('Brazo')))), el('div', { class: 'f3', style: 'grid-template-columns:repeat(4,minmax(0,1fr))' }, campo(t, x, 'Ancho', 'Ancho', { num: 1 }), campo(t, x, 'Alto', 'Alto', { num: 1 }), campo(t, x, 'Fondo', 'Fondo', { num: 1 }), campo(t, x, 'Puestos', 'Puestos', { num: 1 })), el('p', { class: 's' }, 'Medidas en centímetros.'), null, ...fin];
+    der = [campo(t, x, 'Nombre', 'Nombre'), el('label', null, 'Tipo de mueble', sel('Tipo', x.Tipo, g('Tipo'))), el('div', { class: 'f3', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' }, el('label', null, 'Espaldar', sel('Estructura', x.Estructura, g('Estructura'))), el('label', null, 'Brazo', sel('Brazo', x.Brazo, g('Brazo')))), el('div', { class: 'f3', style: 'grid-template-columns:repeat(4,minmax(0,1fr))' }, campo(t, x, 'Ancho', 'Ancho', { num: 1 }), campo(t, x, 'Alto', 'Alto', { num: 1 }), campo(t, x, 'Fondo', 'Fondo', { num: 1 }), campo(t, x, 'Puestos', 'Puestos', { num: 1 })), el('p', { class: 's' }, 'Medidas en centímetros.'), ...fin];
   } else {
     const e = busca('E', x.IDEsqueleto), fe = e ? fotosDe('E', e.ID) : [];
     izq = [fotos(t, x), e && el('div', { class: 'sec' }, el('div', { class: 'row sp' }, el('h2', null, 'Su esqueleto'), el('a', { href: '#/E/' + e.ID }, e.Nombre)), fe.length ? el('div', { class: 'shots' }, fe.map((f, i) => el('button', { class: 'im', 'aria-label': `Ver foto ${i + 1} del esqueleto`, onclick: () => abre(f) }, foto(f.ID)))) : el('p', { class: 's' }, 'Este esqueleto no tiene fotos.'))];
     der = [campo(t, x, 'Nombre', 'Nombre'), el('label', null, 'Esqueleto que usa', el('select', { onchange: (ev) => guarda(t, id, { IDEsqueleto: ev.target.value }) }, el('option', { value: '' }, 'Sin esqueleto registrado'), D.esqueletos.filter((q) => q.Estado !== 'Archivado' || q.ID === x.IDEsqueleto).map((q) => { const o = el('option', { value: q.ID }, q.Nombre); o.selected = q.ID === x.IDEsqueleto; return o; }))),
-      elegir('Asiento', 'Asiento', x.Asiento, g('Asiento')), elegir('Espaldar', 'Estilo del espaldar', x.Espaldar, g('Espaldar')), el('div', { class: 'f3' }, campo(t, x, 'Tela', 'Tela'), el('label', null, 'Color', el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(x.Color) ? x.Color : '#a9a49b', onchange: (ev) => guarda(t, id, { Color: ev.target.value }) })), campo(t, x, 'Pedido', 'N.º de pedido')), null, el('label', null, 'Etapa actual', el('select', { onchange: (ev) => { delete etapaFoto[t + id]; guarda(t, id, { Etapa: ev.target.value }); } }, ETAPAS.map((n) => { const o = el('option', { value: n }, n); o.selected = n === x.Etapa; return o; }))), ...fin];
+      elegir('Asiento', 'Asiento', x.Asiento, g('Asiento')), elegir('Espaldar', 'Estilo del espaldar', x.Espaldar, g('Espaldar')), el('div', { class: 'f3' }, campo(t, x, 'Tela', 'Tela'), el('label', null, 'Color', el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(x.Color) ? x.Color : '#a9a49b', onchange: (ev) => guarda(t, id, { Color: ev.target.value }) })), campo(t, x, 'Pedido', 'N.º de pedido')), el('label', null, 'Etapa actual', el('select', { onchange: (ev) => { delete etapaFoto[t + id]; guarda(t, id, { Etapa: ev.target.value }); } }, ETAPAS.map((n) => { const o = el('option', { value: n }, n); o.selected = n === x.Etapa; return o; }))), ...fin];
   }
-  const k = t + id; if (!vista || vista.k !== k || !$('main').contains(vista.izq)) { const d = () => el('div', { class: 'sec' }); vista = { k, cab: el('div', { class: 'row sp' }), izq: d(), a: d(), m3: d(), b: d() }; $('main').replaceChildren(vista.cab, el('div', { class: 'two' }, vista.izq, el('div', null, vista.a, vista.m3, vista.b))); }
-  const y = scrollY, c = der.indexOf(null); vista.cab.replaceChildren(el('h1', null, x.Nombre), el('a', { href: t === 'E' ? '#/esqueletos' : '#/productos' }, t === 'E' ? 'Todos los esqueletos' : 'Todos los productos')); vista.izq.replaceChildren(...izq.filter(Boolean)); vista.a.replaceChildren(...der.slice(0, c)); tresD(vista.m3, t, x); vista.b.replaceChildren(...der.slice(c + 1)); if (scrollY !== y) scrollTo(0, y);
+  const k = t + id; if (!vista || vista.k !== k || !$('main').contains(vista.izq)) { const d = () => el('div', { class: 'sec' }); vista = { k, cab: el('div', { class: 'row sp' }), izq: d(), a: d() }; $('main').replaceChildren(vista.cab, el('div', { class: 'two' }, vista.izq, vista.a)); }
+  const y = scrollY; vista.cab.replaceChildren(el('h1', null, x.Nombre), el('a', { class: 'btn main', href: `#/despiece/${t}/${id}` }, 'Ver despiece'), el('a', { href: t === 'E' ? '#/esqueletos' : '#/productos' }, t === 'E' ? 'Todos los esqueletos' : 'Todos los productos')); vista.izq.replaceChildren(...izq.filter(Boolean)); vista.a.replaceChildren(...der.filter(Boolean)); if (scrollY !== y) scrollTo(0, y);
 }
 async function abre(f) {
   const d = $('ver'), im = el('img', { alt: `Foto de ${f.Etapa}`, src: 'data:image/jpeg;base64,' + ((cola.find((x) => x.id === f.ID) || {}).imagen || minis.get(f.ID) || '') }), baja = el('a', { class: 'btn', download: (f.Archivo || 'foto') }, 'Descargar'); baja.hidden = true;
@@ -193,18 +232,18 @@ function aviso(t) { $('aviso').textContent = t || 'Modo de prueba: nada se guard
 let ultima = '', tocando = false, pendiente = false; const luego = () => setTimeout(() => pendiente && refresca(), 60);
 addEventListener('pointerdown', () => tocando = true, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { tocando = false; luego(); }, true); addEventListener('focusout', luego);
 function refresca() {
-  if (!D) return; const m = location.hash.match(/^#\/([EP])\/([\w-]+)$/), t = m ? m[1] : location.hash === '#/productos' ? 'P' : 'E';
+  if (!D) return; const m = location.hash.match(/^#\/([EP])\/([\w-]+)$/), z = location.hash.match(/^#\/despiece(?:\/([EPX])\/([\w-]+))?$/), t = m ? m[1] : z ? 'D' : location.hash === '#/productos' ? 'P' : 'E';
   document.querySelectorAll('nav a').forEach((a) => a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  if (ultima !== location.hash) { ultima = location.hash; texto = ''; marco = null; abierto3d = ''; scrollTo(0, 0); }
+  if (ultima !== location.hash) { const de = '#/despiece', sigue = ultima.startsWith(de) && location.hash.startsWith(de); ultima = location.hash; texto = ''; if (!sigue) { marco = null; actual = null; scrollTo(0, 0); } }
   else { // no borrar lo que alguien está escribiendo ni quitar un botón que se está tocando
     const a = document.activeElement; if (tocando) { pendiente = true; return; }
     if (a && $('main').contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/file|color/.test(a.type))) { pendiente = true; return; }
   }
   pendiente = false;
-  m ? ficha(t, m[2]) : lista(t);
+  z ? despiece(z[1], z[2]) : m ? ficha(t, m[2]) : lista(t);
 }
 addEventListener('hashchange', refresca);
 (async () => {
   D = demo() ? null : ls.get('taller_datos'); aviso(); await lee(); if (D) refresca(); else $('main').replaceChildren(el('p', { class: 's' }, 'Cargando…'));
-  try { recibe(await api('datos')); aviso(); refresca(); sube(); } catch (e) { aviso(D ? 'Mostrando lo último que se cargó. ' + motivo(e) : motivo(e)); if (!D) $('main').replaceChildren(el('div', { class: 'empty' }, el('p', null, 'No se pudieron cargar los datos.'), el('button', { onclick: () => location.reload() }, 'Reintentar'))); }
+  try { recibe(await api('datos')); aviso(); refresca(); sube(); if (Object.keys(borr).length) subeBorr(); } catch (e) { aviso(D ? 'Mostrando lo último que se cargó. ' + motivo(e) : motivo(e)); if (!D) $('main').replaceChildren(el('div', { class: 'empty' }, el('p', null, 'No se pudieron cargar los datos.'), el('button', { onclick: () => location.reload() }, 'Reintentar'))); }
 })();

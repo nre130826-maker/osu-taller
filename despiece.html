@@ -62,7 +62,9 @@ aside section{display:grid;gap:10px}
 #lowr{display:grid;gap:28px}#lowr section{display:grid;gap:10px}
 #up{display:none}summary{cursor:pointer;font-weight:600;min-height:44px;align-content:center}#hint{font-weight:600}.new{color:var(--hot);font-size:14px}[data-mic][aria-pressed=true]{background:var(--hot);color:var(--onhot)}
 @media(max-width:980px){#up{display:block}#app,#low{grid-template-columns:minmax(0,1fr)}aside{border-left:0}#stage{height:58vh;min-height:360px}}
-.solo header,.solo aside,.solo #low{display:none}.solo #app{grid-template-columns:minmax(0,1fr)}.solo #left{min-height:100vh}.solo #stage{flex:1;height:auto;min-height:300px}
+.solo header,.solo #lowr,.solo aside>section:not(#edit):not(#mods),.solo .ia{display:none}body:not(.solo) .manual{display:none}
+.solo #stage{height:580px;min-height:0}.solo #low{grid-template-columns:minmax(0,1fr);padding:22px 0 0}.solo aside{padding:16px 0 0 16px}
+@media(max-width:980px){.solo #stage{height:430px}.solo aside{padding:16px 0 0}}
 </style></head><body>
 <header><h1>Despiece de muebles</h1>
 <label class="file main" for="file" id="up">Subir foto</label>
@@ -85,9 +87,10 @@ aside section{display:grid;gap:10px}
 </div>
 <aside>
  <section id="edit" hidden><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 id="et"></h2><button id="ex0">Cerrar</button></div>
-  <label for="note">¿Qué hay que corregir aquí?</label><textarea id="note" placeholder="Ej.: aquí lleva otra madera de refuerzo"></textarea>
-  <div class="row"><button id="donote" class="main">Aplicar</button><button data-mic="note" hidden>Dictar</button></div>
+  <label for="note" class="ia">¿Qué hay que corregir aquí?</label><textarea id="note" class="ia" placeholder="Ej.: aquí lleva otra madera de refuerzo"></textarea>
+  <div class="row ia"><button id="donote" class="main">Aplicar</button><button data-mic="note" hidden>Dictar</button></div>
   <p class="s" id="nmsg" role="status" hidden></p>
+  <div class="row manual"><button data-add="madera" class="main">Agregar madera aquí</button><button data-add="espuma">Agregar espuma aquí</button></div>
   <div class="row"><button id="join">Va completa</button><button id="dup">Agregar otra igual</button><button id="del">Quitar pieza</button><button id="hide">Ocultar</button></div>
   <details><summary>Cambiar a mano</summary><div style="display:grid;gap:10px;padding-top:10px"><label>Nombre<input id="en"></label><label>Material<input id="em"></label>
    <div class="three"><label>Ancho<input id="e0" inputmode="decimal"></label><label>Alto<input id="e1" inputmode="decimal"></label><label>Fondo<input id="e2" inputmode="decimal"></label></div>
@@ -449,7 +452,7 @@ function build(m,o={}){
   p.instancias.forEach((q,k)=>{const me=g?new THREE.Mesh(g,mat):springs(p,mat);me.castShadow=me.receiveShadow=true;me.rotation.set(...q.r.map(v=>v*Math.PI/180));me.position.set(...q.p);
    const a=new THREE.Vector3(...p.size.map(v=>v/2)),box=g?new THREE.Box3().setFromObject(me,true):new THREE.Box3(new THREE.Vector3(...q.p).sub(a),new THREE.Vector3(...q.p).add(a));
    if(p.vivo&&p.forma==='cojin')me.add(piping(p,mat));me.userData.q=me.quaternion.clone();root.add(me);parts.push({i,k,me,mat,box,home:me.position.clone(),e:new THREE.Vector3(...q.e),t:o.keep&&!step?goal:0})})});
- spread();rad=0;if(!o.keep){unpin();hidden.clear();view('iso',true)}paint();dirty=true;
+ spread();rad=0;if(!o.keep){unpin();hidden.clear();view('iso',true)}paint();dirty=true;avisa();
 }
 /* Separa lo que quede encimado al desplegar */
 function spread(){
@@ -555,9 +558,11 @@ function change(i,c){
  if(Array.isArray(c.instancias)&&c.instancias.length){const l=c.instancias.slice(0,60).map((q,k)=>{const b=p.instancias[Math.min(k,p.instancias.length-1)],g=(a,d)=>[0,1,2].map(j=>num(a?.[j],d[j],-900,900));return{p:g(q?.p,b.p),r:g(q?.r,b.r),e:g(q?.e,b.e)}});
   if(l.length===p.instancias.length)o.di=l.map((q,k)=>Object.fromEntries(['p','r','e'].map(z=>[z,q[z].map((v,j)=>v-p.instancias[k][z][j])])));else{o.li=l;o.n0=p.instancias.length}}
  return o}
+let fijas=new Set(),cargando=false,dicho='';/* avisa al catálogo cada cambio para que lo guarde */
+function avisa(){if(cargando||!document.body.classList.contains('solo'))return;const j=JSON.stringify((model.mods||[]).filter(x=>!fijas.has(x.id)));if(j===dicho)return;dicho=j;parent.postMessage({tipo:'despiece',mods:j},location.origin)}
 const WHO={huevo:'las sillas huevo',sala:'las salas'};
-function showMods(){const l=model.mods||[],lv0=live();$('mods').hidden=!l.length;$('always').hidden=!LDB;$('always').textContent=lv0?`Usar siempre en ${WHO[model.plantilla]}`:'Recordar como reglas';$('scope').textContent=!LDB?'':lv0?(model.plantilla==='sala'?'Las formas y posiciones se repiten solo en salas con el mismo brazo y la misma forma. Lo demás, en todas.':'Las próximas ya saldrán con estos cambios.'):'Claude las tendrá en cuenta en los próximos despieces.';
- $('ml').replaceChildren(...l.map(x=>{const r=mk('div','lib'),t=mk('span','',x.texto);t.style.cssText='flex:1;font-size:15px';r.append(t);if(lv0&&x.ops){const b=mk('button','','Quitar');b.setAttribute('aria-label','Quitar cambio: '+x.texto);b.onclick=()=>{const m=remake({mods:l.filter(y=>y.id!==x.id)});past.push(JSON.stringify(model));unpin();step=0;hidden.clear();build(m,{keep:true})};r.append(b)}return r}))}
+function showMods(){const l=(model.mods||[]).filter(x=>!fijas.has(x.id)),lv0=live();$('mods').hidden=!l.length;$('always').hidden=!LDB;$('always').textContent=lv0?`Usar siempre en ${WHO[model.plantilla]}`:'Recordar como reglas';$('scope').textContent=!LDB?'':lv0?(model.plantilla==='sala'?'Las formas y posiciones se repiten solo en salas con el mismo brazo y la misma forma. Lo demás, en todas.':'Las próximas ya saldrán con estos cambios.'):'Claude las tendrá en cuenta en los próximos despieces.';
+ $('ml').replaceChildren(...l.map(x=>{const r=mk('div','lib'),t=mk('span','',x.texto);t.style.cssText='flex:1;font-size:15px';r.append(t);if(lv0&&x.ops){const b=mk('button','','Quitar');b.setAttribute('aria-label','Quitar cambio: '+x.texto);b.onclick=()=>{const m=remake({mods:model.mods.filter(y=>y.id!==x.id)});past.push(JSON.stringify(model));unpin();step=0;hidden.clear();build(m,{keep:true})};r.append(b)}return r}))}
 function setStep(n){const up=n>step;step=n;if(n&&up)parts.forEach(p=>{if(model.piezas[p.i].paso===n)p.t=1});else if(!n)parts.forEach(p=>p.t=0);rad=0;paint()}
 function load(m,o={}){note('');if(!o.nopast)past=[];step=0;goal=1;phase=3;rec=0;side={};build(m)}
 EX.forEach(e=>{const b=mk('button','',e.nombre);b.onclick=()=>load(clean(e));$('ex').append(b)});
@@ -572,6 +577,10 @@ $('en').onchange=e=>{const v=e.target.value.trim().slice(0,60);if(v&&v!==nm())co
 $('em').onchange=e=>{const v=e.target.value.trim().slice(0,80);if(v!==model.piezas[sel].material)commit([change(sel,{material:v})],`${nm()}: material ${v||'sin indicar'}`)};
 [0,1,2].forEach(k=>{$('e'+k).onchange=e=>{const z=[...model.piezas[sel].size],v=num(e.target.value,z[k],.3,600);if(f1(v)===f1(z[k])){e.target.value=f1(v);return}z[k]=v;commit([change(sel,{size:z})],`${nm()}: ${MD[k]} ${cm(v)}`)};
  $('q'+k).onchange=e=>{const l=copy(model.piezas[sel].instancias),v=num(e.target.value,l[selK].p[k],-900,900),d=v-l[selK].p[k];if(Math.abs(d)<.05){e.target.value=f1(v);return}l[selK].p[k]=v;commit([change(sel,{instancias:l})],`${nm()}: movida ${cm(Math.abs(d))} ${d>0?MP[k]:['a la izquierda','abajo','atrás'][k]}`)}});
+/* Agrega una pieza en el punto tocado, sin Claude; después se ajusta a mano */
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const w=b.dataset.add==='madera',p=model.piezas[sel],q=p.instancias[selK],R1=q.r.map(v=>v),z=w?[Math.max(20,Math.min(60,model.medidas[0]*.35||40)),5,4]:[40,40,5];let base=w?'Madera de refuerzo':'Espuma adicional',n=base,k=2;while(model.piezas.some(x=>x.nombre===n))n=`${base} ${k++}`;
+ const at=spot?[...spot]:[...q.p],e=q.e.map(v=>v*1.15);if(e.every(v=>Math.abs(v)<1))e[1]=30;
+ if(commit([{op:'agregar',r:refOf(model,sel),paso:p.paso,pt:model.pasos[p.paso-1],pieza:{nombre:n,material:w?'Madera de pino':'Espuma',acabado:w?'madera':'espuma',color:w?'#d9b27c':'#d2bfe2',forma:w?'caja':'cojin',size:z,instancias:[{p:at,r:R1,e}],capa:w?'esqueleto':'espuma',grupo:p.grupo,visible:false,vivo:false,bisel:.6,grosor:5,textura:'',eje:null,paso:p.paso}}],`${n}, junto a ${p.nombre.toLowerCase()}`)){document.querySelector('#edit details').open=true;note('Agregada. Ajusta abajo su nombre, medidas y posición.')}});
 $('ex0').onclick=()=>{unpin();paint()};
 $('hide').onclick=()=>{hidden.has(sel)?hidden.delete(sel):hidden.add(sel);paint()};
 $('del').onclick=()=>{commit([{op:'quitar',r:refOf(model,sel)}],`Sin ${nm().toLowerCase()}`)};
@@ -724,17 +733,18 @@ $('doteach').onclick=async()=>{const t=$('teach').value.trim(),T=$('tmsg');if(!t
 
 /* ---------- Guardar y descargar ---------- */
 const slug=()=>model.nombre.normalize('NFD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'mueble';
-async function boot(){
- const C=window.claude;pics();
- if(!C?.use){say('Para analizar fotos, abre esta página desde Claude con tu sesión iniciada. Los ejemplos funcionan sin ella.');return}
- C.use('sample').then(async s=>{const l=s&&await s.limits().catch(()=>null);ready=true;if(l?.images)sample=s;else say('Para analizar fotos, abre esta página desde Claude con tu sesión iniciada. Los ejemplos funcionan sin ella.');pics()});
- C.use('downloads').then(d=>{if(!d)return;$('csv').hidden=$('png').hidden=false;const sv=(filename,data)=>d.save({filename,data}).catch(()=>{});
+function dl(d){if(!d)return;$('csv').hidden=$('png').hidden=false;const sv=(filename,data)=>d.save({filename,data}).catch(()=>{});
   $('csv').onclick=()=>{const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};sv(slug()+'-piezas.csv',new Blob(['\ufeff'+[['N.º','Pieza','Cantidad','Etapa','Ancho cm','Alto cm','Fondo cm','Material','Origen'],...model.piezas.map((p,i)=>[i+1,p.nombre,p.instancias.length,p.capa,...p.size.map(f1),p.material,p.visible?'Visible en la foto':model.plantilla?'Estándar de taller':'Supuesta'])].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'}))};
   $('png').onclick=()=>{R.render(sc,cam);const g=R.domElement,k=g.width/stage.clientWidth,c=document.createElement('canvas');c.width=g.width;c.height=g.height;const x=c.getContext('2d'),cs=getComputedStyle($('left')),ink=getComputedStyle($('name')).color,bg=getComputedStyle(document.body).backgroundColor;
    x.fillStyle=cs.backgroundColor;x.fillRect(0,0,c.width,c.height);x.drawImage(g,0,0);x.scale(k,k);x.textBaseline='middle';
    x.fillStyle=ink;x.font='700 21px "Familjen Grotesk",sans-serif';x.fillText(model.nombre,18,28);x.font='13px "Familjen Grotesk",sans-serif';
    for(const l of drawn){x.strokeStyle=ink;x.globalAlpha=.55;x.beginPath();x.moveTo(l.ex,l.y);x.lineTo(l.X,l.Y);x.stroke();x.globalAlpha=1;x.fillStyle=bg;x.fillRect(l.x,l.y-13,l.tw,26);x.fillStyle=ink;x.fillText((l.i+1)+(l.tw>40?'  '+model.piezas[l.i].nombre:''),l.x+7,l.y,l.tw-12)}
-   c.toBlob(b=>sv(slug()+'-despiece.png',b),'image/png')}});
+   c.toBlob(b=>sv(slug()+'-despiece.png',b),'image/png')}}
+async function boot(){
+ const C=window.claude;pics();
+ if(!C?.use){dl({save:async({filename,data})=>{const a=mk('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)}});say('Para analizar fotos, abre esta página desde Claude con tu sesión iniciada. Los ejemplos funcionan sin ella.');return}
+ C.use('sample').then(async s=>{const l=s&&await s.limits().catch(()=>null);ready=true;if(l?.images)sample=s;else say('Para analizar fotos, abre esta página desde Claude con tu sesión iniciada. Los ejemplos funcionan sin ella.');pics()});
+ C.use('downloads').then(dl);
  C.use('dictation').then(d=>{if(!d)return;dict=d;d.onFinal(({text})=>{const e=mic&&$(mic);if(e&&text){e.value=(e.value.trim()+' '+text.trim()).trim();keep()}});d.onState(({state})=>{if(state==='idle'){mic=null;mics()}});mics()}).catch(()=>{});
  C.use('db').then(db=>{if(!db){$('remrow').hidden=true;return}$('libs').hidden=$('learn').hidden=false;LDB=db;showMods();
   db.collection('correcciones').onSnapshot(s=>{const was=CORR.map(c=>c.id).join();CORR=s.docs.map(x=>{const d=x.data();try{return{...cleanMods([JSON.parse(d.mod)])[0],id:x.id,plantilla:d.plantilla,texto:str(d.texto,300),fecha:d.fecha||0}}catch{return null}}).filter(c=>c?.ops).sort((a,b)=>a.fecha-b.fecha);
@@ -759,9 +769,12 @@ F.forEach(i=>$(i).addEventListener('input',keep));
 function start(d){d=d||{};if(Array.isArray(d.f))F.forEach((i,k)=>$(i).value=d.f[k]||'');let m=null;try{m=d.model&&clean(d.model)}catch{}load(m||clean(EX[0]));if(m){past=d.past||[];goal=d.goal??1;paint()}}
 /* Visor dentro del catálogo del taller: el mueble llega en la dirección, #m={plantilla,parametros,entera,fase} */
 function visor(keep){let q;try{q=JSON.parse(decodeURIComponent(location.hash.slice(3)))}catch{return false}
- const ent=q.entera===true?[{id:'entera',texto:'Colchoneta entera',ops:['Espuma de asiento','Guata de asiento','Funda de asiento'].map(n=>({op:'unir',r:{n,k:0,x:false}}))}]:[],m=clean({plantilla:q.plantilla,nombre:q.nombre,parametros:q.parametros,mods:ent});if(!m)return false;
- document.body.classList.add('solo');if(keep){unpin();step=Math.min(step,m.pasos.length);build(m,{keep:true})}else{load(m);goal=0;phase=Math.round(num(q.fase,3,0,3));size();view('iso',true);paint()}return true}
-const enVisor=location.hash.startsWith('#m=')&&visor();if(enVisor)addEventListener('hashchange',()=>visor(true));
+ const ent=q.entera===true?[{id:'entera',texto:'Colchoneta entera',ops:['Espuma de asiento','Guata de asiento','Funda de asiento'].map(n=>({op:'unir',r:{n,k:0,x:false}}))}]:[],libre=a=>cleanMods(a).map(({donde,...x})=>x),her=libre(q.heredados),pro=libre(q.mods),ej=Number.isInteger(q.ejemplo)&&EX[q.ejemplo];
+ const m=clean(ej?ej:{plantilla:q.plantilla,nombre:q.nombre,parametros:q.parametros,mods:[...ent,...her,...pro]});if(!m)return false;
+ document.body.classList.add('solo');fijas=new Set(['entera',...her.map(x=>x.id)]);dicho=JSON.stringify((m.mods||[]).filter(x=>!fijas.has(x.id)));cargando=true;
+ if(keep&&q.clave===ultClave){unpin();past=[];step=Math.min(step,m.pasos.length);build(m,{keep:true})}else{load(m);goal=1;phase=Math.round(num(q.fase,3,0,3));size();view('iso',true);paint()}cargando=false;ultClave=q.clave;return true}
+let ultClave=null;
+const enVisor=location.hash.startsWith('#m=')&&visor();if(enVisor){addEventListener('hashchange',()=>visor(true));new ResizeObserver(()=>parent.postMessage({tipo:'alto',alto:Math.ceil(document.body.getBoundingClientRect().height)},location.origin)).observe(document.body)}
 size();if(!enVisor)window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 boot();frame();
 }
