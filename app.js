@@ -8,12 +8,14 @@ let toastT; const toast = (t) => { $('toast').textContent = t; $('toast').classN
 const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
 /* ───────── Conexión ───────── */
-let cfg = ls.get('taller_cfg') || {}, D = null;
+const prueba = /[?&]demo\b/.test(location.search), PROPIA = prueba ? '' : window.APPS_SCRIPT_URL || '';
+const conUrl = (c) => ({ ...c, url: prueba ? '' : (c && c.url) || PROPIA });
+let cfg = conUrl(ls.get('taller_cfg')), D = null;
 const demo = () => !cfg.url;
 const buenaUrl = (u) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u || '');
 { // enlace para conectar otro celular: #c=...
   const m = location.hash.match(/^#c=(.+)$/);
-  if (m) { try { const [url, token] = JSON.parse(atob(decodeURIComponent(m[1]))); if (buenaUrl(url) && token) { cfg = { ...cfg, url, token: String(token) }; ls.set('taller_cfg', cfg); } } catch {} history.replaceState(null, '', location.pathname + '#/'); }
+  if (m) { try { const [url, token] = JSON.parse(atob(decodeURIComponent(m[1]))); if (buenaUrl(url)) { cfg = { ...cfg, url, token: String(token || '') }; ls.set('taller_cfg', cfg); } } catch {} history.replaceState(null, '', location.pathname + '#/'); }
 }
 async function api(action, p = {}) {
   if (demo()) return demoApi(action, p);
@@ -23,7 +25,7 @@ async function api(action, p = {}) {
   if (!j.ok) throw Object.assign(new Error(j.error || 'Error del servidor'), { fijo: true, codigo: j.codigo });
   return j.data;
 }
-const motivo = (e) => e.fijo ? e.message : 'Sin conexión. Inténtalo de nuevo.';
+const motivo = (e) => e.codigo === 'clave' ? 'El Apps Script todavía pide clave. Pega la versión nueva de Code.gs y publícala.' : e.fijo ? e.message : 'Sin conexión. Inténtalo de nuevo.';
 function recibe(d) { D = d; aviso(); if (!demo()) ls.set('taller_datos', d); }
 
 /* Modo de prueba: vive en memoria, no guarda nada */
@@ -54,7 +56,7 @@ async function sube() {
   for (const x of [...cola]) {
     const url = cfg.url;
     try { const d = await api('subirFoto', { id: x.id, ficha: x.ficha, idFicha: x.idFicha, etapa: x.etapa, fecha: x.fecha, imagen: x.imagen, mini: x.mini }); if (url !== cfg.url) break; minis.set(x.id, x.mini); recibe(d); cola = cola.filter((c) => c !== x); tx('cola', 'readwrite', (s) => s.delete(x.id)).catch(() => {}); if (!demo()) tx('img', 'readwrite', (s) => s.put(x.mini, x.id)).catch(() => {}); pintaCola(); refresca(); }
-    catch (e) { toast(e.fijo ? 'No se subió la foto: ' + e.message : 'Sin conexión. Las fotos quedan guardadas en este aparato y se suben solas al volver la señal.'); if (!e.fijo || e.codigo === 'clave') break; }
+    catch (e) { toast(e.fijo ? 'No se subió la foto. ' + motivo(e) : 'Sin conexión. Las fotos quedan guardadas en este aparato y se suben solas al volver la señal.'); if (!e.fijo || e.codigo === 'clave') break; }
   }
   subiendo = false; pintaCola(); if (cola.some((x) => !vistos.has(x.id))) { cola.forEach((x) => vistos.add(x.id)); sube(); }
 }
@@ -181,11 +183,11 @@ async function abre(f) {
 /* ───────── Conexión: formulario ───────── */
 $('cfg').onclick = () => {
   const u = el('input', { value: cfg.url || '', placeholder: 'https://script.google.com/macros/s/…/exec' }), k = el('input', { value: cfg.token || '', autocomplete: 'off' }), n = el('input', { value: cfg.nombre || '', maxlength: 60 });
-  dialogo('Conexión', [el('label', null, 'Dirección del Apps Script', u), el('label', null, 'Clave', k), el('label', null, 'Tu nombre', n), D && !demo() && el('div', { class: 'row' }, el('button', { type: 'button', onclick: async () => { const l = location.origin + location.pathname + '#c=' + encodeURIComponent(btoa(JSON.stringify([cfg.url, cfg.token]))); try { await navigator.clipboard.writeText(l); toast('Enlace copiado. Quien lo tenga puede ver y cambiar todo.'); } catch { prompt('Copia este enlace', l); } } }, 'Copiar enlace para otro celular'), D.enlaces.sheet && el('a', { href: D.enlaces.sheet, target: '_blank', rel: 'noopener' }, 'Abrir el Sheet'), D.enlaces.carpeta && el('a', { href: D.enlaces.carpeta, target: '_blank', rel: 'noopener' }, 'Abrir las fotos'))], 'Guardar', async () => {
-    const c = { url: u.value.trim(), token: k.value.trim(), nombre: n.value.trim() }; if (c.url && !buenaUrl(c.url)) { toast('La dirección debe empezar por https://script.google.com/macros/s/ y terminar en /exec.'); return false; }
-    const v = cfg; cfg = c; try { const d = await api('datos'); recibe(d); ls.set('taller_cfg', cfg); minis.clear(); await lee(); aviso(); refresca(); sube(); toast(demo() ? 'Modo de prueba' : 'Conectado'); } catch (e) { cfg = v; toast(motivo(e)); return false; } });
+  dialogo('Conexión', [el('label', null, 'Tu nombre', n), el('details', null, el('summary', { style: 'cursor:pointer;padding:10px 0' }, 'Opciones avanzadas'), el('div', { class: 'sec' }, el('label', null, 'Dirección del Apps Script', u), el('label', null, 'Clave (por ahora no se usa)', k))), D && !demo() && el('div', { class: 'row' }, el('button', { type: 'button', onclick: async () => { const l = location.origin + location.pathname + (cfg.token || cfg.url !== PROPIA ? '#c=' + encodeURIComponent(btoa(JSON.stringify([cfg.url, cfg.token || '']))) : ''); try { await navigator.clipboard.writeText(l); toast('Enlace copiado. Quien lo tenga puede ver y cambiar todo.'); } catch { prompt('Copia este enlace', l); } } }, 'Copiar enlace para otro celular'), D.enlaces.sheet && el('a', { href: D.enlaces.sheet, target: '_blank', rel: 'noopener' }, 'Abrir el Sheet'), D.enlaces.carpeta && el('a', { href: D.enlaces.carpeta, target: '_blank', rel: 'noopener' }, 'Abrir las fotos'))], 'Guardar', async () => {
+    const c = conUrl({ url: u.value.trim(), token: k.value.trim(), nombre: n.value.trim() }); if (c.url && !buenaUrl(c.url)) { toast('La dirección debe empezar por https://script.google.com/macros/s/ y terminar en /exec.'); return false; }
+    const v = cfg; cfg = c; try { const d = await api('datos'); recibe(d); ls.set('taller_cfg', { ...cfg, url: cfg.url === PROPIA ? '' : cfg.url }); minis.clear(); await lee(); aviso(); refresca(); sube(); toast(demo() ? 'Modo de prueba' : 'Conectado'); } catch (e) { cfg = v; toast(motivo(e)); return false; } });
 };
-function aviso(t) { $('aviso').textContent = t || 'Modo de prueba: nada se guarda. Toca Conexión para usar tu Google Sheet.'; $('aviso').hidden = !t && !demo(); }
+function aviso(t) { $('aviso').textContent = t || 'Modo de prueba: nada se guarda. Quita ?demo de la dirección para usar los datos reales.'; $('aviso').hidden = !t && !demo(); }
 
 /* ───────── Navegación ───────── */
 let ultima = '', tocando = false, pendiente = false; const luego = () => setTimeout(() => pendiente && refresca(), 60);

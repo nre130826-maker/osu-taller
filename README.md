@@ -12,18 +12,18 @@ Fotos de esqueletos, productos en proceso y productos terminados.
 
 ### 1. Apps Script
 1. En https://script.google.com crea un **proyecto nuevo** y pega `apps-script/Code.gs`.
-2. Elige la función **`setup`** y toca **Ejecutar**. Acepta los permisos. Crea la carpeta `Esencial Taller` en Drive con el Sheet, y la clave.
-3. En el **registro de ejecución** aparecen la clave y los enlaces. Para verlos otra vez, ejecuta `verClave`.
+2. Elige la función **`setup`** y toca **Ejecutar**. Acepta los permisos. Crea la carpeta `Esencial Taller` en Drive con el Sheet.
+3. En el **registro de ejecución** aparecen los enlaces al Sheet y a las fotos.
 4. **Implementar › Nueva implementación › Aplicación web**: ejecutar como *yo*, acceso *cualquier usuario*. Copia la dirección que termina en `/exec`.
 
 Cada cambio al código necesita *Gestionar implementaciones › Editar › Nueva versión*.
 
 ### 2. Página
 1. En el repositorio: **Settings › Pages** › rama `main`, carpeta `/ (root)`.
-2. Abre la página, toca **Conexión** y pega la dirección, la clave y tu nombre.
+2. La dirección del Apps Script está en `config.js`. Con **Conexión** cada persona pone su nombre. Con `?demo` al final de la dirección se abre un modo de prueba que no guarda nada.
 3. Para otro celular, usa **Conexión › Copiar enlace para otro celular**. Quien tenga ese enlace puede ver y cambiar todo.
 
-La clave nunca va en este repositorio, que es público. Si se filtra, ejecuta `cambiarClave`.
+**Por ahora no hay clave:** quien tenga la dirección puede ver, cambiar y borrar. Para activarla, pon `PEDIR_CLAVE = true` en `Code.gs`, ejecuta `verClave` y publica una versión nueva. La clave no debe ir en este repositorio, que es público.
 
 ## Hojas
 

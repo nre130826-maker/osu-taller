@@ -3,9 +3,13 @@
  * Memoria: Google Sheet + Drive. Cerebro: este Apps Script. Vista: GitHub Pages.
  *
  * 1. Pega este archivo en un proyecto nuevo de script.google.com.
- * 2. Ejecuta `setup` una vez: crea el Sheet, las carpetas de Drive y la clave.
+ * 2. Ejecuta `setup` una vez: crea el Sheet, y las carpetas de Drive.
  * 3. Implementar > Nueva implementación > Aplicación web (ejecutar como yo, acceso: cualquier usuario).
  */
+
+/** Sin clave, cualquiera que tenga la dirección puede ver y cambiar todo.
+ *  Para pedirla: pon true, ejecuta verClave y publica una versión nueva. */
+var PEDIR_CLAVE = false;
 
 var HOJAS = {
   Esqueletos: ['ID', 'Nombre', 'Tipo', 'Estructura', 'Brazo', 'Puestos', 'Ancho', 'Alto', 'Fondo', 'Notas', 'Estado', 'Carpeta', 'Creado', 'Actualizado', 'Usuario'],
@@ -46,7 +50,6 @@ function setup() {
     m.getSheets()[0].setName('Minis').getRange(1, 1, 1, 2).setValues([['ID', 'Imagen']]);
     DriveApp.getFileById(m.getId()).moveTo(raiz);
   }
-  if (!P.getProperty('CLAVE')) P.setProperty('CLAVE', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   var ss = SpreadsheetApp.openById(P.getProperty('SHEET_ID'));
   Object.keys(HOJAS).forEach(function (n) {
     if (ss.getSheetByName(n)) return;
@@ -61,7 +64,8 @@ function setup() {
 }
 function verClave() {
   var P = PropertiesService.getScriptProperties();
-  Logger.log('CLAVE para la página: ' + P.getProperty('CLAVE'));
+  if (PEDIR_CLAVE && !P.getProperty('CLAVE')) P.setProperty('CLAVE', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
+  Logger.log(PEDIR_CLAVE ? 'CLAVE para la página: ' + P.getProperty('CLAVE') : 'Sin clave.');
   Logger.log('Base de datos: ' + SpreadsheetApp.openById(P.getProperty('SHEET_ID')).getUrl());
   Logger.log('Fotos: ' + DriveApp.getFolderById(P.getProperty('CARPETA_ID')).getUrl());
 }
@@ -75,9 +79,9 @@ function cambiarClave() {
 function doGet() { return json_({ ok: true, data: 'Esencial Taller está en línea. Usa la página web.' }); }
 function doPost(e) {
   try {
-    var p = JSON.parse(e.postData.contents), clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
-    if (!clave) throw new Error('Falta ejecutar setup en el Apps Script.');
-    if (String(p.token || '') !== clave) return json_({ ok: false, codigo: 'clave', error: 'La clave no es correcta.' });
+    var p = JSON.parse(e.postData.contents), P = PropertiesService.getScriptProperties(), clave = P.getProperty('CLAVE');
+    if (!P.getProperty('SHEET_ID')) throw new Error('Falta ejecutar setup en el Apps Script.');
+    if (PEDIR_CLAVE && (!clave || String(p.token || '') !== clave)) return json_({ ok: false, codigo: 'clave', error: 'La clave no es correcta.' });
     var f = Object.prototype.hasOwnProperty.call(ACCIONES, p.action) && ACCIONES[p.action];
     if (!f) throw new Error('Acción desconocida.');
     return json_({ ok: true, data: f(p) });
