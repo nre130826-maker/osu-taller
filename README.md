@@ -43,6 +43,12 @@ La columna `Modelo3D` de Opciones le dice al visor cómo dibujar cada estilo:
 Todo empieza en la pestaña **Despiece**: se elige cómo es el mueble, se corrige y se guarda en **Esqueletos** o en **Productos**.
 Al guardar un producto se guarda también su esqueleto, o se le asigna uno que ya exista.
 
+### Despiece desde una foto
+
+La página envía la foto al Apps Script y este se la muestra a Claude, que elige el tipo, el estilo y las medidas aproximadas.
+La clave de Anthropic se guarda solo en las propiedades del script (`CLAUDE_API_KEY`), nunca en este repositorio.
+Después de ponerla se ejecuta `probarFoto` una vez. `FOTOS_POR_DIA` limita el gasto diario.
+
 La pestaña muestra el mueble por etapas: esqueleto, suspensión, espumado y tapizado. Al tocar una pieza se puede agregar
 madera o espuma en ese punto, unirla, duplicarla, quitarla o cambiar sus medidas. Los cambios se guardan en la columna `Despiece`
 de la ficha. Los de un esqueleto pasan a todos sus productos.

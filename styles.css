@@ -37,3 +37,5 @@ dialog{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw - 24p
 .casillas{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}summary{cursor:pointer;font-weight:600;padding:10px 0}
 .pie{position:sticky;bottom:0;z-index:4;background:#fff;border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px}.pie>*{flex:1 1 150px}
 @media(max-width:860px){.solo-pc{display:none}.fila{display:flex;overflow-x:auto;padding-bottom:4px}.fila>*{flex:0 0 148px}main{padding-top:14px}main>.sec{gap:8px}.pie .main{padding-inline:6px;font-size:15px}}
+@media(max-width:860px){.shoot{padding:10px;gap:8px}.shoot .row>*{flex:1 1 130px}}
+.shoot .tira .im{width:104px}main>.sec{scroll-margin-top:120px}
