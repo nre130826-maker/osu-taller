@@ -342,7 +342,7 @@ function applyMod(m,mod,only){
  }catch{}
  m.piezas=m.piezas.filter(p=>!gone.has(p));
 }
-const cleanMods=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object').slice(-60).map(x=>({id:str(x.id,40)||uid(),texto:str(x.texto,300,'Cambio'),...(Array.isArray(x.ops)?{ops:x.ops.filter(o=>o&&typeof o==='object').slice(0,40),base:vec(x.base,0,0,900)}:{}),...(x.donde&&typeof x.donde==='object'?{donde:x.donde}:{})}));
+const cleanMods=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object').slice(-60).map(x=>({id:str(x.id,40)||uid(),texto:str(x.texto,300,'Cambio'),...(CAPAS.includes(x.capa)?{capa:x.capa}:{}),...(Array.isArray(x.ops)?{ops:x.ops.filter(o=>o&&typeof o==='object').slice(0,40),base:vec(x.base,0,0,900)}:{}),...(x.donde&&typeof x.donde==='object'?{donde:x.donde}:{})}));
 
 /* ---------- Geometría ---------- */
 function smooth(g,lim=.6){g.computeVertexNormals();const a=g.attributes.position,n=g.attributes.normal,M=new Map(),o=new Float32Array(n.array.length);
@@ -544,7 +544,7 @@ const remake=(o={})=>clean({plantilla:model.plantilla,extra:model.piezas.filter(
 const shape=m=>JSON.stringify([m.piezas.map(({cambiada,...p})=>p),m.pasos],(k,v)=>typeof v==='number'?Math.round(v*100)/100:v);
 const note=t=>{$('nmsg').hidden=!t;$('nmsg').textContent=t||''};
 function commit(ops,texto,o={}){
- const was=JSON.stringify(model),M=copy(model),old=new Set(M.piezas.filter(p=>p.nuevo).map(p=>p.nombre)),mod={id:'c'+uid(),texto:texto.slice(0,300),ops,base:M.medidas,...(M.plantilla==='sala'?{donde:{esquina:M.parametros.esquina,brazo:M.parametros.brazo}}:{})};let m,at=sel>=0?refOf(M,sel):null;
+ const was=JSON.stringify(model),M=copy(model),old=new Set(M.piezas.filter(p=>p.nuevo).map(p=>p.nombre)),mod={id:'c'+uid(),texto:texto.slice(0,300),ops,base:M.medidas,capa:CAPAS[Math.max(0,...ops.map(q=>CAPAS.indexOf(q.pieza?.capa||findRef(M.piezas,q.r)?.capa)))],...(M.plantilla==='sala'?{donde:{esquina:M.parametros.esquina,brazo:M.parametros.brazo}}:{})};let m,at=sel>=0?refOf(M,sel):null;
  if(live()){const ex=q=>!!q.r?.x&&q.op!=='agregar';applyMod(M,mod,ex);const rest=ops.filter(q=>!ex(q)).map(q=>q.r?.x?{...q,r:null}:q);m=remake({extra:M.piezas.filter(p=>p.extra),mods:rest.length?[...(model.mods||[]),{...mod,ops:rest}]:model.mods})}
  else{applyMod(M,mod);M.mods=[...(M.mods||[]),{id:mod.id,texto:mod.texto}];m=clean(M)}
  if(!m||shape(m)===shape(model))return false;

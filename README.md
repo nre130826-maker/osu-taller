@@ -40,7 +40,10 @@ La columna `Modelo3D` de Opciones le dice al visor cómo dibujar cada estilo:
 
 ## Despiece
 
-La pestaña **Despiece** muestra el mueble por etapas: esqueleto, suspensión, espumado y tapizado. Al tocar una pieza se puede agregar
+Todo empieza en la pestaña **Despiece**: se elige cómo es el mueble, se corrige y se guarda en **Esqueletos** o en **Productos**.
+Al guardar un producto se guarda también su esqueleto, o se le asigna uno que ya exista.
+
+La pestaña muestra el mueble por etapas: esqueleto, suspensión, espumado y tapizado. Al tocar una pieza se puede agregar
 madera o espuma en ese punto, unirla, duplicarla, quitarla o cambiar sus medidas. Los cambios se guardan en la columna `Despiece`
 de la ficha. Los de un esqueleto pasan a todos sus productos.
 
