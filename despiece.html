@@ -291,16 +291,18 @@ const PLANT={sala:{arma:sala,par:params},huevo:{arma:huevo,par:paramsH}};
 /* ---------- Validación de lo que responde Claude ---------- */
 const num=(v,d,a,b)=>{v=typeof v==='string'?parseFloat(v.replace(',','.')):v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const vec=(v,d,a,b)=>[0,1,2].map(i=>num(v?.[i],d,a,b)), str=(v,n,d='')=>typeof v==='string'||typeof v==='number'?String(v).slice(0,n):d;
-const FORMAS=['caja','cojin','cilindro','cono','esfera','marco','resortes','perfil','zigzag','globo'],ACAB=['madera','tela','cuero','metal','espuma','vidrio','plastico'];
+const FORMAS=['caja','cojin','cilindro','cono','esfera','marco','resortes','perfil','zigzag','globo','concha'],ACAB=['madera','tela','cuero','metal','espuma','vidrio','plastico'];
 const CAPAS=['esqueleto','suspension','espuma','tela'];
+const limpiaConcha=c=>{c=c&&typeof c==='object'?c:{};const L=(a,d)=>{a=(Array.isArray(a)?a:[]).slice(0,24).filter(Array.isArray).map(q=>[num(q[0],0,0,180),num(q[1],0,-50,300)]);return a.length?a:d};
+ return{borde:L(c.borde,[[0,50]]),base:L(c.base,[[0,0]]),corte:num(c.corte,0,0,200),desde:num(c.desde,-180,-360,360),hasta:num(c.hasta,180,-360,360),sep:num(c.sep,0,-20,80),tapa:num(c.tapa,0,0,40),frente:c.frente===true,lamina:c.lamina===true,angulo:num(c.angulo,30,8,90),fila:num(c.fila,10,3,40)}};
 function clean(m){
  if(m&&Object.hasOwn(PLANT,m.plantilla)&&!m.editado&&!m.armado){const x=Array.isArray(m.extra)?m.extra:[];const md=cleanMods(m.mods),kn=CORR.filter(c=>c.plantilla===m.plantilla);m=PLANT[m.plantilla].arma(m);m.mods=md;for(const c of kn)applyMod(m,c);for(const c of md)if(!kn.some(k=>k.id===c.id))applyMod(m,c);m.piezas.push(...x.filter(p=>p&&typeof p==='object').map(p=>({...p,extra:true})))}
  const piezas=(Array.isArray(m?.piezas)?m.piezas:[]).slice(0,90).map(p=>{
   const size=vec(p.size,5,.3,600);let ins=(Array.isArray(p.instancias)?p.instancias:[]).slice(0,60).map(i=>({p:vec(i.p,0,-900,900),e:vec(i.e,0,-900,900),r:vec(i.r,0,-360,360)}));
   if(!ins.length)return null;
   let pts=Array.isArray(p.puntos)?p.puntos.slice(0,140).filter(Array.isArray).map(q=>[num(q[0],0,-600,600),num(q[1],0,-600,600)]):null;
-  let forma=FORMAS.includes(p.forma)?p.forma:'caja';if((forma==='perfil'||forma==='globo')&&(!pts||pts.length<3))forma='caja';
-  return{nombre:str(p.nombre,60,'Pieza'),material:str(p.material,80),acabado:ACAB.includes(p.acabado)?p.acabado:'tela',color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#b9a58c',forma,size,instancias:ins,paso:Math.round(num(p.paso,1,1,45)),visible:p.visible!==false,capa:CAPAS.includes(p.capa)?p.capa:p.forma==='resortes'||p.forma==='zigzag'?'suspension':p.acabado==='espuma'?'espuma':['tela','cuero'].includes(p.acabado)?'tela':'esqueleto',grupo:p.grupo==='espaldar'?'espaldar':'',vivo:p.vivo===true,...(p.extra?{extra:true}:{}),...(p.nuevo?{nuevo:true}:{}),...(p.cambiada?{cambiada:true}:{}),bisel:num(p.bisel,.6,.1,12),grosor:num(p.grosor,5,.5,100),eje:['x','y','z'].includes(p.eje)?p.eje:null,textura:['canales','capitone','cuadros'].includes(p.textura)?p.textura:'',...(forma==='perfil'||forma==='globo'?{puntos:pts}:{}),...(Array.isArray(p.hueco)&&p.hueco.length>2&&p.hueco.every(Array.isArray)?{hueco:p.hueco.slice(0,30).map(q=>[num(q[0],0,-300,300),num(q[1],0,-300,300)])}:{})}}).filter(Boolean);
+  let forma=FORMAS.includes(p.forma)?p.forma:'caja';const co=forma==='concha'?limpiaConcha(p.concha):null;if((forma==='perfil'||forma==='globo'||forma==='concha')&&(!pts||pts.length<3))forma='caja';
+  return{nombre:str(p.nombre,60,'Pieza'),material:str(p.material,80),acabado:ACAB.includes(p.acabado)?p.acabado:'tela',color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#b9a58c',forma,size,instancias:ins,paso:Math.round(num(p.paso,1,1,45)),visible:p.visible!==false,capa:CAPAS.includes(p.capa)?p.capa:p.forma==='resortes'||p.forma==='zigzag'?'suspension':p.acabado==='espuma'?'espuma':['tela','cuero'].includes(p.acabado)?'tela':'esqueleto',grupo:p.grupo==='espaldar'?'espaldar':'',vivo:p.vivo===true,...(p.extra?{extra:true}:{}),...(p.nuevo?{nuevo:true}:{}),...(p.cambiada?{cambiada:true}:{}),bisel:num(p.bisel,.6,.1,12),grosor:num(p.grosor,5,.5,100),eje:['x','y','z'].includes(p.eje)?p.eje:null,textura:['canales','capitone','cuadros'].includes(p.textura)?p.textura:'',...(forma==='perfil'||forma==='globo'?{puntos:pts}:forma==='concha'?{puntos:pts,concha:co}:{}),...(Array.isArray(p.hueco)&&p.hueco.length>2&&p.hueco.every(Array.isArray)?{hueco:p.hueco.slice(0,30).map(q=>[num(q[0],0,-300,300),num(q[1],0,-300,300)])}:{})}}).filter(Boolean);
  if(!piezas.length)return null;
  piezas.sort((a,b)=>CAPAS.indexOf(a.capa)-CAPAS.indexOf(b.capa));
  const used=[...new Set(piezas.map(p=>p.paso))].sort((a,b)=>a-b),old=Array.isArray(m.pasos)?m.pasos:[];
@@ -313,7 +315,7 @@ function clean(m){
 let CORR=[];const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8),CK=['nombre','material','acabado','color','forma','puntos','eje','bisel','grosor','textura','vivo','capa','grupo','visible'];
 const refOf=(m,i)=>{const p=m.piezas[i];return{n:p.nombre,x:!!p.extra,k:m.piezas.slice(0,i).filter(q=>q.nombre===p.nombre&&!q.extra===!p.extra).length}};
 const findRef=(l,r)=>r&&l.filter(p=>p.nombre===r.n&&!p.extra===!r.x)[r.k];
-function resize(p,v){v=v.map(x=>num(x,5,.3,600));if(p.puntos){const ax=p.eje||'z',c=ax==='x'||p.forma==='globo'?[2,1]:ax==='y'?[0,2]:[0,1];p.puntos=p.puntos.map(q=>[0,1].map(j=>q[j]*v[c[j]]/p.size[c[j]]))}p.size=v}
+function resize(p,v){v=v.map(x=>num(x,5,.3,600));if(p.puntos&&p.forma!=='concha'){const ax=p.eje||'z',c=ax==='x'||p.forma==='globo'?[2,1]:ax==='y'?[0,2]:[0,1];p.puntos=p.puntos.map(q=>[0,1].map(j=>q[j]*v[c[j]]/p.size[c[j]]))}p.size=v}
 function fuse(l){
  const E=r=>new THREE.Quaternion().setFromEuler(new THREE.Euler(...r.map(v=>v*Math.PI/180))),f=l[0].instancias[0].r,all=l.flatMap(p=>p.instancias.map(q=>({s:p.size,q}))),same=all.every(a=>a.q.r.every((v,k)=>Math.abs(v-f[k])<1)),Q=same?E(f):new THREE.Quaternion(),I=Q.clone().invert(),b=new THREE.Box3();
  for(const{s,q}of all){const W=I.clone().multiply(E(q.r));for(let c=0;c<8;c++)b.expandByPoint(new THREE.Vector3(...s.map((v,k)=>(c>>k&1?.5:-.5)*v)).applyQuaternion(W).add(new THREE.Vector3(...q.p).applyQuaternion(I)))}
@@ -383,6 +385,7 @@ function geo(p,sd=0){
   const A=a/2-t,B=b/2-t;k.moveTo(-A,-B).lineTo(-A,B).lineTo(A,B).lineTo(A,-B).closePath();s.holes.push(k);
   const g=new THREE.ExtrudeGeometry(s,{depth:mn,bevelEnabled:false});g.translate(0,0,-mn/2);return boxuv(lay(g,ax),p.size,sd)}
  if(p.forma==='globo')return globo(p,sd);
+ if(p.forma==='concha')return concha(p,sd);
  if(p.forma==='perfil'){
   const ax=p.eje||'z',D=ax==='x'?w:ax==='y'?h:d,s=new THREE.Shape(p.puntos.map(q=>new THREE.Vector2(...q))),hu=p.hueco&&s.holes.push(new THREE.Path(p.hueco.map(q=>new THREE.Vector2(...q)))),b=Math.min(p.bisel,D*.4);
   const g=new THREE.ExtrudeGeometry(s,{depth:D-2*b,bevelSize:b,bevelThickness:b,bevelOffset:-b,bevelSegments:b>1.5?7:2,steps:1});g.translate(0,0,-(D-2*b)/2);return boxuv(smooth(lay(g,ax),.55),p.size,sd)}
@@ -400,6 +403,34 @@ function globo(p,sd){
  g.computeVertexNormals();const A=g.attributes.normal,P=g.attributes.position;/* orienta hacia afuera */let t=0;for(let i=0;i<P.count;i++)t+=P.getX(i)*A.getX(i);if(t<0){for(let i=0;i<ix.length;i+=3){const q=ix[i];ix[i]=ix[i+1];ix[i+1]=q}g.setIndex(ix)}
  return smooth(g,-1);
 }
+/* concha: pared curva envolvente (poltronas redondas). puntos=[radio,altura] del contorno exterior; borde=[ángulo desde atrás,altura] */
+const interp=(l,x)=>{if(x<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(x<=l[i][0]){const[a,p]=l[i-1],[b,q]=l[i],P=l[i-2]?.[1]??p-(q-p),Q=l[i+1]?.[1]??q+(q-p),t=(x-a)/(b-a||1),A=l[i-2]?.[0]??a-(b-a),B=l[i+1]?.[0]??b+(b-a),m=(q-P)/(b-A||1)*(b-a),n=(Q-p)/(B-a||1)*(b-a);return(2*t**3-3*t*t+1)*p+(t**3-2*t*t+t)*m+(-2*t**3+3*t*t)*q+(t**3-t*t)*n}return l.at(-1)[1]};
+function conchaRaw(p){
+ const c=p.concha,pf=p.puntos.map(([x,y])=>[y,x]).sort((a,b)=>a[0]-b[0]),R=y=>interp(pf,y)-c.sep,D=Math.PI/180,T=p.grosor,tuft=p.textura==='capitone',NA=tuft?220:96,NI=tuft?72:22,NC=tuft?18:8;
+ const lim=y=>{const f=Math.asin(Math.min(1,c.corte/Math.max(1,R(y))))/D;return c.frente?[180-f,180+f]:c.corte?[-180+f,180-f]:[c.desde,c.hasta]};
+ /* sección: exterior de abajo arriba, borde redondeado, interior de arriba abajo */
+ const sec=(u,out)=>{const w=y=>{const[a,b]=lim(y);return a+(b-a)*u},alto=t=>{let y=0;for(let i=0;i<4;i++){const a=Math.abs(((w(y)+540)%360)-180),h=interp(c.borde,a)-c.tapa,b=interp(c.base,a);y=b+(h-b)*t}return y};
+  const L=[],yt=alto(1),put=(y,d,v,cap=0)=>{const a=w(y);L.push({a,y:y+cap,r:R(y)-d,v})};
+  if(!c.lamina)for(let i=0;i<=10;i++)put(alto(i/10),0,-99);
+  const arcL=Math.PI/2*(T+c.tapa)/2;for(let i=c.lamina?0:1;i<=NC;i++){const f=i/NC*Math.PI;if(c.tapa)put(yt,T/2*(1-Math.cos(f)),(i/NC-.5)*arcL,Math.sin(f)*c.tapa);else if(i===NC)put(yt,T,0)}
+  for(let i=1;i<=NI;i++){const y=alto(1-i/NI);put(y,T,(c.tapa?arcL/2:0)+yt-y)}
+  if(tuft)for(const q of L){const A=q.a/c.angulo+q.v/c.fila/2,B=q.a/c.angulo-q.v/c.fila/2,fa=Math.abs(Math.sin(Math.PI*A)),fb=Math.abs(Math.sin(Math.PI*B)),bt=(fa*fb)**14,k=Math.max(fa**16,fb**16)*.5+bt*.5,s=q.v<0?.45*Math.max(0,1+q.v/(arcL/2)*1.02):Math.min(1,.45+q.v/9);q.k=(1-k)*2.6*s}
+  return L};
+ const vw=q=>{const a=q.a*D;return[q.r*Math.sin(a),q.y,-q.r*Math.cos(a)]},G=[];for(let i=0;i<=NA;i++)G.push(sec(i/NA).map(q=>({...q,P:vw(q)})));
+ /* el relleno del capitoné sale en la dirección de la superficie */
+ const M=G[0].length,sub=(a,b)=>a.map((v,k)=>v-b[k]),cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],un=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+ const nor=(i,j)=>un(cr(sub(G[Math.min(NA,i+1)][j].P,G[Math.max(0,i-1)][j].P),sub(G[i][Math.min(M-1,j+1)].P,G[i][Math.max(0,j-1)].P)));
+ for(let i=0;i<=NA;i++)for(let j=0;j<M;j++){const q=G[i][j];q.N=nor(i,j).map(v=>-v);}
+ return{G,M,NA,mover:q=>q.k?q.P.map((v,k)=>v+q.N[k]*q.k):q.P}}
+function concha(p,sd,crudo){
+ const{G,M,NA,mover}=conchaRaw(p),c=p.concha,v=[],uv=[],ix=[],cerrado=!c.corte&&c.hasta-c.desde>=359.9;
+ const rows=G.map(l=>{const o=l.map(mover);if(c.lamina)for(let j=M-1;j>=0;j--)o.push(o[j].map((x,k)=>x-l[j].N[k]*.5));return o}),W=rows[0].length;
+ rows.forEach((l,i)=>{let s=0;l.forEach((q,j)=>{if(j)s+=Math.hypot(...q.map((x,k)=>x-l[j-1][k]));v.push(...q);uv.push(i/NA*4.4+sd*.37,s/60)})});
+ for(let i=0;i<NA;i++)for(let j=0;j<W;j++){const a=i*W+j,b=i*W+(j+1)%W,e=a+W,d=b+W;ix.push(a,b,e,b,d,e)}
+ if(!cerrado)for(const i of[0,NA]){const f=THREE.ShapeUtils.triangulateShape(rows[i].map(q=>new THREE.Vector2(Math.hypot(q[0],q[2]),q[1])),[]),o=v.length/3;rows[i].forEach(q=>{v.push(...q);uv.push(q[0]/60,q[1]/60)});f.forEach(t=>{ix.push(o+t[0],o+t[1],o+t[2],o+t[2],o+t[1],o+t[0])})}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeBoundingBox();const b=g.boundingBox,S=b.getSize(new THREE.Vector3()),C=b.getCenter(new THREE.Vector3());
+ if(crudo)return{S:S.toArray(),C:C.toArray()};
+ g.translate(-C.x,-C.y,-C.z);g.scale(...p.size.map((x,k)=>x/(S.getComponent(k)||1)));return smooth(g.toNonIndexed(),.35)}
 class Zig extends THREE.Curve{constructor(w,h,d){super();Object.assign(this,{w,h,d})}getPoint(t){const n=Math.max(4,Math.round(this.d/5)),s=Math.sin(t*n*Math.PI);return new THREE.Vector3(Math.sign(s)*Math.pow(Math.abs(s),.55)*this.w/2,(Math.sin(Math.PI*t)-.5)*this.h,(t-.5)*this.d+Math.sin(t*n*2*Math.PI)*.7)}}
 /* vivo: cordón de costura en los cantos del cojín */
 function piping(p,mat){const H=p.size.map(v=>v/2),mn=Math.min(...H),th=H.indexOf(mn),o=[0,1,2].filter(i=>i!==th),r=Math.min(9,mn*.72),A=H[o[0]]*.99-r*.22,B=H[o[1]]*.99-r*.22,K=r,g=new THREE.Group();
@@ -566,7 +597,7 @@ const r2=v=>Math.round(v*100)/100;
 /* El modelo completo, sin los valores que ya son por defecto, para que quepa en una celda */
 function entero(m){return{nombre:m.nombre,medidas:m.medidas.map(r2),pasos:m.pasos,...(m.reclina?{reclina:m.reclina}:{}),piezas:m.piezas.map(p=>{const o={nombre:p.nombre,material:p.material,acabado:p.acabado,color:p.color,forma:p.forma,size:p.size.map(r2),paso:p.paso,capa:p.capa};
  for(const k of['grupo','vivo','extra','nuevo','cambiada','eje','textura'])if(p[k])o[k]=p[k];if(!p.visible)o.visible=false;if(p.bisel!==.6)o.bisel=r2(p.bisel);if(p.grosor!==5)o.grosor=r2(p.grosor);
- for(const k of['puntos','hueco'])if(p[k])o[k]=p[k].map(q=>q.map(r2));o.instancias=p.instancias.map(q=>({p:q.p.map(r2),e:q.e.map(r2),...(q.r.some(v=>Math.abs(v)>.005)?{r:q.r.map(r2)}:{})}));return o})}}
+ if(p.concha)o.concha=p.concha;for(const k of['puntos','hueco'])if(p[k])o[k]=p[k].map(q=>q.map(r2));o.instancias=p.instancias.map(q=>({p:q.p.map(r2),e:q.e.map(r2),...(q.r.some(v=>Math.abs(v)>.005)?{r:q.r.map(r2)}:{})}));return o})}}
 function paraTaller(){
  const m=model;if(!live()||m.piezas.some(p=>p.extra))return{modelo:entero(m),mods:(m.mods||[]).map(({id,texto,capa})=>({id,texto,...(capa?{capa}:{})}))};
  const base=PLANT[m.plantilla].arma({plantilla:m.plantilla,parametros:m.parametros}).piezas,capa=o=>CAPAS.indexOf((o.pieza||findRef(base,o.r)||findRef(m.piezas,o.r)||{capa:'tela'}).capa),mios=m.mods||[],fijos=CORR.filter(c=>c.plantilla===m.plantilla&&!mios.some(x=>x.id===c.id));
