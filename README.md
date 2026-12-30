@@ -1,1 +1,41 @@
-# osu-taller
+# OSU · Taller
+
+Fotos de esqueletos, productos en proceso y productos terminados.
+
+| Capa | Dónde | Qué hace |
+|---|---|---|
+| Memoria | Google Sheet + Drive | Fichas, estilos y fotos |
+| Cerebro | `apps-script/Code.gs` | Guarda, consulta y organiza las fotos en carpetas |
+| Vista | GitHub Pages (`index.html`) | Tomar fotos, armar productos y verlos en 3D |
+
+## Instalación
+
+### 1. Apps Script
+1. En https://script.google.com crea un **proyecto nuevo** y pega `apps-script/Code.gs`.
+2. Elige la función **`setup`** y toca **Ejecutar**. Acepta los permisos. Crea la carpeta `OSU Taller` en Drive con el Sheet, y la clave.
+3. En el **registro de ejecución** aparecen la clave y los enlaces. Para verlos otra vez, ejecuta `verClave`.
+4. **Implementar › Nueva implementación › Aplicación web**: ejecutar como *yo*, acceso *cualquier usuario*. Copia la dirección que termina en `/exec`.
+
+Cada cambio al código necesita *Gestionar implementaciones › Editar › Nueva versión*.
+
+### 2. Página
+1. En el repositorio: **Settings › Pages** › rama `main`, carpeta `/ (root)`.
+2. Abre la página, toca **Conexión** y pega la dirección, la clave y tu nombre.
+3. Para otro celular, usa **Conexión › Copiar enlace para otro celular**. Quien tenga ese enlace puede ver y cambiar todo.
+
+La clave nunca va en este repositorio, que es público. Si se filtra, ejecuta `cambiarClave`.
+
+## Hojas
+
+| Hoja | Contenido |
+|---|---|
+| Esqueletos | Tipo, espaldar fijo o reclinable, brazo, puestos y medidas |
+| Productos | Esqueleto que usa (`IDEsqueleto`), asiento, estilo del espaldar, tela, color, pedido y etapa |
+| Fotos | Ficha a la que pertenece, etapa y enlace al archivo de Drive |
+| Opciones | Listas de tipos y estilos. Se pueden agregar desde la página o aquí |
+
+La columna `Modelo3D` de Opciones le dice al visor cómo dibujar cada estilo:
+`textura=cuadros`, `capitone`, `canales` o `liso`; `cojines=si`; `entera=si` (colchoneta de una sola pieza);
+`brazo=recto`, `curvo` o `ninguno`; `espaldar=fijo` o `reclinable`. Vacía, el estilo se guarda pero no cambia el 3D.
+
+Las fotos quedan en `OSU Taller/Esqueletos/<nombre>` y `OSU Taller/Productos/<nombre>`. Borrar una foto la manda a la papelera de Drive.

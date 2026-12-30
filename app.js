@@ -1,0 +1,208 @@
+'use strict';
+const ETAPAS = ['Esqueleto', 'Suspensión', 'Espumado', 'Tapizado', 'Terminado'];
+const $ = (i) => document.getElementById(i);
+const el = (t, p, ...h) => { const e = document.createElement(t); for (const k in p || {}) { const v = p[k]; if (k.startsWith('on')) e[k] = v; else if (k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } e.append(...h.flat().filter((x) => x != null && x !== false)); return e; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' '); };
+let toastT; const toast = (t) => { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 4500); };
+const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+/* ───────── Conexión ───────── */
+let cfg = ls.get('taller_cfg') || {}, D = null;
+const demo = () => !cfg.url;
+const buenaUrl = (u) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u || '');
+{ // enlace para conectar otro celular: #c=...
+  const m = location.hash.match(/^#c=(.+)$/);
+  if (m) { try { const [url, token] = JSON.parse(atob(decodeURIComponent(m[1]))); if (buenaUrl(url) && token) { cfg = { ...cfg, url, token: String(token) }; ls.set('taller_cfg', cfg); } } catch {} history.replaceState(null, '', location.pathname + '#/'); }
+}
+async function api(action, p = {}) {
+  if (demo()) return demoApi(action, p);
+  // text/plain evita la verificación previa que Apps Script no responde
+  const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...p, action, token: cfg.token, usuario: cfg.nombre || '' }) });
+  let j; try { j = await r.json(); } catch { throw Object.assign(new Error('El Apps Script no respondió bien. Revisa que esté implementado con acceso para cualquier usuario.'), { fijo: true }); }
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Error del servidor'), { fijo: true, codigo: j.codigo });
+  return j.data;
+}
+const motivo = (e) => e.fijo ? e.message : 'Sin conexión. Inténtalo de nuevo.';
+function recibe(d) { D = d; aviso(); if (!demo()) ls.set('taller_datos', d); }
+
+/* Modo de prueba: vive en memoria, no guarda nada */
+const DEMO = { esqueletos: [{ ID: 'e-demo1', Nombre: 'Ejemplo: silla huevo', Tipo: 'Silla huevo', Estructura: 'Espaldar fijo', Estado: 'Activo', Actualizado: '2' }, { ID: 'e-demo2', Nombre: 'Ejemplo: sofá de 3 puestos', Tipo: 'Sofá', Estructura: 'Espaldar fijo', Brazo: 'Curvo', Puestos: 3, Ancho: 215, Alto: 86, Fondo: 92, Estado: 'Activo', Actualizado: '1' }],
+  productos: [{ ID: 'p-demo1', Nombre: 'Ejemplo: sofá chocolatina', IDEsqueleto: 'e-demo2', Etapa: 'Espumado', Asiento: 'Colchoneta entera', Espaldar: 'Chocolatina', Color: '#7d8f86', Estado: 'Activo', Actualizado: '1' }], fotos: [], enlaces: {},
+  opciones: [['Tipo', 'Sofá', 'plantilla=sala'], ['Tipo', 'Sala esquinera', 'plantilla=sala;esquina=derecha'], ['Tipo', 'Silla huevo', 'plantilla=huevo'], ['Tipo', 'Otro', ''], ['Estructura', 'Espaldar fijo', 'espaldar=fijo'], ['Estructura', 'Espaldar reclinable', 'espaldar=reclinable'], ['Brazo', 'Recto', 'brazo=recto'], ['Brazo', 'Curvo', 'brazo=curvo'], ['Brazo', 'Sin brazo', 'brazo=ninguno'], ['Asiento', 'Colchoneta entera', 'entera=si'], ['Asiento', 'Cojín por puesto', 'entera=no'], ['Espaldar', 'Chocolatina', 'textura=cuadros'], ['Espaldar', 'Capitoné', 'textura=capitone'], ['Espaldar', 'Canales', 'textura=canales'], ['Espaldar', 'Liso', 'textura=liso;cojines=no'], ['Espaldar', 'Cojines sueltos', 'textura=liso;cojines=si']].map(([Grupo, Nombre, Modelo3D]) => ({ Grupo, Nombre, Modelo3D })) };
+let dm = structuredClone(DEMO); const dimg = {};
+async function demoApi(a, p) {
+  const t = p.ficha === 'E' ? dm.esqueletos : dm.productos;
+  if (a === 'guardar') { const r = t.find((x) => x.ID === p.id); r ? Object.assign(r, p.campos, { Actualizado: hoy() }) : t.push({ ID: p.id, Estado: 'Activo', ...(p.ficha === 'P' ? { Etapa: ETAPAS[0] } : {}), ...p.campos, Actualizado: hoy() }); }
+  if (a === 'opcion') dm.opciones.push({ Grupo: p.grupo, Nombre: p.nombre, Modelo3D: '' });
+  if (a === 'subirFoto') { dimg[p.id] = [p.mini, p.imagen]; dm.fotos.push({ ID: p.id, Ficha: p.ficha, IDFicha: p.idFicha, Etapa: p.etapa, Fecha: p.fecha }); const r = p.ficha === 'P' && dm.productos.find((x) => x.ID === p.idFicha); if (r && ETAPAS.indexOf(p.etapa) > ETAPAS.indexOf(r.Etapa)) r.Etapa = p.etapa; }
+  if (a === 'cambiarFoto') dm.fotos.find((x) => x.ID === p.id).Etapa = p.etapa;
+  if (a === 'borrarFoto') dm.fotos = dm.fotos.filter((x) => x.ID !== p.id);
+  if (a === 'minis') return Object.fromEntries(p.ids.filter((i) => dimg[i]).map((i) => [i, dimg[i][0]]));
+  if (a === 'foto') return dimg[p.id][1];
+  return structuredClone(dm);
+}
+
+/* ───────── Memoria del aparato: cola de fotos y miniaturas ───────── */
+const idb = new Promise((ok) => { let r; try { r = indexedDB.open('osu-taller', 1); } catch { return ok(null); } r.onupgradeneeded = () => { r.result.createObjectStore('cola', { keyPath: 'id' }); r.result.createObjectStore('img'); }; r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); });
+const tx = async (s, m, f) => { const d = await idb; if (!d) throw new Error('sin memoria'); return new Promise((ok, no) => { const t = d.transaction(s, m), q = f(t.objectStore(s)); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); };
+let cola = [], subiendo = false;
+async function lee() { try { cola = (await tx('cola', 'readonly', (s) => s.getAll())).filter((x) => x.para === (cfg.url || 'demo')); } catch {} pintaCola(); }
+function pintaCola() { const b = $('cola'), n = cola.length; b.hidden = !n; b.textContent = subiendo ? `Subiendo ${n}…` : `${n} sin subir`; }
+async function sube() {
+  if (subiendo || !cola.length) return; subiendo = true; pintaCola();
+  for (const x of [...cola]) {
+    const url = cfg.url;
+    try { const d = await api('subirFoto', { id: x.id, ficha: x.ficha, idFicha: x.idFicha, etapa: x.etapa, fecha: x.fecha, imagen: x.imagen, mini: x.mini }); if (url !== cfg.url) break; minis.set(x.id, x.mini); recibe(d); cola = cola.filter((c) => c !== x); tx('cola', 'readwrite', (s) => s.delete(x.id)).catch(() => {}); if (!demo()) tx('img', 'readwrite', (s) => s.put(x.mini, x.id)).catch(() => {}); pintaCola(); refresca(); }
+    catch (e) { toast(e.fijo ? 'No se subió la foto: ' + e.message : 'Sin conexión. Las fotos quedan guardadas en este aparato y se suben solas al volver la señal.'); if (!e.fijo || e.codigo === 'clave') break; }
+  }
+  subiendo = false; pintaCola(); if (cola.some((x) => !vistos.has(x.id))) { cola.forEach((x) => vistos.add(x.id)); sube(); }
+}
+const vistos = new Set();
+addEventListener('online', sube); $('cola').onclick = sube; setInterval(() => navigator.onLine && sube(), 60000);
+addEventListener('beforeunload', (e) => { if (cola.length && (demo() || enMemoria)) e.preventDefault(); });
+let enMemoria = false;
+
+const minis = new Map(); let pide = new Set(), pideT;
+function foto(id, alt) { const im = el('img', { alt: alt || '' }); im.hidden = true; const pon = (b) => { im.src = 'data:image/jpeg;base64,' + b; im.hidden = false; }; const q = cola.find((x) => x.id === id), m = q ? q.mini : minis.get(id); if (m) pon(m); else { im.dataset.f = id; pide.add(id); clearTimeout(pideT); pideT = setTimeout(traeMinis, 30); } im._pon = pon; return im; }
+async function traeMinis() {
+  let ids = [...pide]; pide = new Set(); const listo = (id, b) => { minis.set(id, b); document.querySelectorAll(`img[data-f="${CSS.escape(id)}"]`).forEach((i) => { i._pon(b); delete i.dataset.f; }); };
+  if (!demo()) for (const id of ids) { const b = await tx('img', 'readonly', (s) => s.get(id)).catch(() => null); if (b) listo(id, b); }
+  ids = ids.filter((i) => !minis.has(i));
+  for (let k = 0; k < ids.length; k += 40) { try { const r = await api('minis', { ids: ids.slice(k, k + 40) }); for (const id in r) { listo(id, r[id]); if (!demo()) tx('img', 'readwrite', (s) => s.put(r[id], id)).catch(() => {}); } } catch { return; } }
+}
+async function jpg(b, max, q) { const k = Math.min(1, max / Math.max(b.width, b.height)), c = el('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; }
+async function agrega(files, ficha, idFicha, etapa) {
+  let mal = 0;
+  for (const f of files) {
+    try {
+      const b = await createImageBitmap(f), imagen = await jpg(b, 1800, .85); let mini; for (const [m, q] of [[480, .7], [360, .6], [240, .5]]) { mini = await jpg(b, m, q); if (mini.length < 48000) break; }
+      const x = { id: 'f' + uid(), para: cfg.url || 'demo', ficha, idFicha, etapa, fecha: hoy(), imagen, mini };
+      if (!demo()) await tx('cola', 'readwrite', (s) => s.put(x)).catch(() => { enMemoria = true; }); cola.push(x);
+    } catch { mal++; }
+  }
+  if (mal) toast(mal > 1 ? `${mal} fotos no se pudieron abrir.` : 'Una foto no se pudo abrir. Prueba con JPG.');
+  pintaCola(); refresca(); sube();
+}
+
+/* ───────── Pantallas ───────── */
+const listaDe = (t) => t === 'E' ? D.esqueletos : D.productos;
+const busca = (t, id) => listaDe(t).find((x) => x.ID === id);
+const fotosDe = (t, id) => [...D.fotos.filter((f) => f.Ficha === t && f.IDFicha === id), ...cola.filter((x) => x.ficha === t && x.idFicha === id && !D.fotos.some((f) => f.ID === x.id)).map((x) => ({ ID: x.id, Etapa: x.etapa, Fecha: x.fecha, espera: true }))];
+const portada = (t, x) => { const f = fotosDe(t, x.ID).sort((a, b) => ETAPAS.indexOf(b.Etapa) - ETAPAS.indexOf(a.Etapa) || String(b.Fecha).localeCompare(a.Fecha))[0]; return f || (t === 'P' && x.IDEsqueleto && busca('E', x.IDEsqueleto) ? portada('E', busca('E', x.IDEsqueleto)) : null); };
+const opc = (g) => D.opciones.filter((o) => o.Grupo === g);
+let filtro = { E: '', P: '' }, texto = '', etapaFoto = {};
+async function guarda(t, id, campos) { const antes = structuredClone(D), x = busca(t, id); if (x) Object.assign(x, campos); try { recibe(await api('guardar', { ficha: t, id, campos })); toast(demo() ? 'Modo de prueba: no se guarda' : 'Guardado'); return true; } catch (e) { D = antes; toast('No se guardó. ' + motivo(e)); return false; } finally { refresca(); } }
+
+function tarjeta(t, x) { const f = portada(t, x), n = fotosDe(t, x.ID).length, e = t === 'P' && busca('E', x.IDEsqueleto);
+  return el('a', { class: 'card', href: `#/${t}/${x.ID}` }, el('div', { class: 'im' }, 'Sin foto', f && foto(f.ID), t === 'P' && el('i', null, x.Etapa)), el('b', null, x.Nombre), el('span', { class: 's' }, (t === 'E' ? [x.Tipo, x.Estructura === 'Espaldar reclinable' && 'Reclinable'] : [x.Asiento, x.Espaldar, e && !x.Asiento && !x.Espaldar && e.Nombre]).filter(Boolean).join(' · ') || (n === 1 ? '1 foto' : n + ' fotos'))); }
+function lista(t) {
+  const caja = el('div', { class: 'grid' }), chips = t === 'E' ? opc('Tipo').map((o) => o.Nombre).filter((n) => D.esqueletos.some((x) => x.Tipo === n)) : ['En proceso', 'Terminado'];
+  const pinta = () => { const q = texto.toLowerCase(), l = listaDe(t).filter((x) => x.Estado !== 'Archivado' && (!filtro[t] || (t === 'E' ? x.Tipo === filtro[t] : (x.Etapa === 'Terminado') === (filtro[t] === 'Terminado'))) && (!q || Object.values(x).join(' ').toLowerCase().includes(q))).sort((a, b) => String(b.Actualizado).localeCompare(String(a.Actualizado)));
+    caja.replaceChildren(...l.map((x) => tarjeta(t, x))); caja.hidden = !l.length; vacio.hidden = !!l.length; vacio.replaceChildren(el('p', null, q || filtro[t] ? 'Nada coincide con esa búsqueda.' : t === 'E' ? 'Todavía no hay esqueletos. Crea el primero y tómale las fotos.' : 'Todavía no hay productos. Créalo desde su esqueleto o directamente aquí.')); };
+  const vacio = el('div', { class: 'empty' });
+  $('main').replaceChildren(...[el('div', { class: 'row sp' }, el('h1', null, t === 'E' ? 'Esqueletos' : 'Productos'), el('button', { class: 'main', onclick: () => nuevo(t) }, t === 'E' ? 'Nuevo esqueleto' : 'Nuevo producto')),
+    el('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar', value: texto, oninput: (e) => { texto = e.target.value; pinta(); } }),
+    chips.length > 1 && el('div', { class: 'chips' }, ['', ...chips].map((c) => el('button', { 'aria-pressed': String(filtro[t] === c), onclick: () => { filtro[t] = c; lista(t); } }, c || 'Todos'))), caja, vacio].filter(Boolean));
+  pinta();
+}
+function sel(g, v, on, vacio = 'Sin definir') { const l = opc(g).map((o) => o.Nombre); if (v && !l.includes(v)) l.push(v); return el('select', { onchange: (e) => on(e.target.value) }, el('option', { value: '' }, vacio), l.map((n) => { const o = el('option', { value: n }, n); o.selected = n === v; return o; })); }
+function elegir(g, titulo, v, on) {
+  const l = opc(g).map((o) => o.Nombre); if (v && !l.includes(v)) l.push(v);
+  return el('div', { class: 'sec', style: 'gap:8px' }, el('b', null, titulo), el('div', { class: 'chips' }, l.map((n) => el('button', { 'aria-pressed': String(n === v), onclick: () => on(n === v ? '' : n) }, n)),
+    el('button', { class: 's', onclick: () => pregunta('Agregar estilo', `${titulo}: nombre del estilo nuevo`, async (n) => { try { recibe(await api('opcion', { grupo: g, nombre: n })); on(n); } catch (e) { toast('No se agregó. ' + motivo(e)); return false; } }) }, 'Agregar otro')));
+}
+function pregunta(titulo, et, ok) { const i = el('input', { required: true, maxlength: 60 }); dialogo(titulo, [el('label', null, et, i)], 'Agregar', () => ok(i.value.trim())); }
+function dialogo(titulo, cuerpo, boton, ok) {
+  const d = $('dlg'), b = el('button', { class: 'main' }, boton);
+  d.replaceChildren(el('form', { onsubmit: async (e) => { e.preventDefault(); b.disabled = true; const r = await ok(); b.disabled = false; if (r !== false) d.close(); } }, el('h2', null, titulo), cuerpo, el('div', { class: 'row' }, b, el('button', { type: 'button', onclick: () => d.close() }, 'Cancelar')))); d.showModal();
+}
+function nuevo(t, idE = '') {
+  const n = el('input', { required: true, maxlength: 100, placeholder: t === 'E' ? 'Ej.: Sofá Kioto' : 'Ej.: Kioto gris chocolatina' }); let tipo = '', esq = idE;
+  const s = t === 'E' ? sel('Tipo', '', (v) => tipo = v) : el('select', { onchange: (e) => esq = e.target.value }, el('option', { value: '' }, 'Sin esqueleto registrado'), D.esqueletos.filter((x) => x.Estado !== 'Archivado').map((x) => { const o = el('option', { value: x.ID }, x.Nombre); o.selected = x.ID === idE; return o; }));
+  dialogo(t === 'E' ? 'Nuevo esqueleto' : 'Nuevo producto', [el('label', null, 'Nombre', n), el('label', null, t === 'E' ? 'Tipo de mueble' : 'Esqueleto que usa', s)], 'Crear', async () => {
+    const id = t.toLowerCase() + uid(), c = { Nombre: n.value.trim() }; if (!c.Nombre) return false; if (t === 'E') c.Tipo = tipo; else c.IDEsqueleto = esq;
+    try { recibe(await api('guardar', { ficha: t, id, campos: c })); location.hash = `#/${t}/${id}`; } catch (e) { toast('No se creó. ' + motivo(e)); return false; } });
+}
+
+/* Traduce las opciones elegidas al modelo 3D */
+function modelo(e, p) {
+  const k = {}, lee = (g, n) => { const o = n && D.opciones.find((x) => x.Grupo === g && x.Nombre === n); String(o ? o.Modelo3D : '').split(';').forEach((s) => { const [a, b] = s.split('=').map((z) => z.trim()); if (a && b) k[a] = b; }); };
+  if (e) { lee('Tipo', e.Tipo); lee('Estructura', e.Estructura); lee('Brazo', e.Brazo); } if (!k.plantilla) return null;
+  if (p) { lee('Asiento', p.Asiento); lee('Espaldar', p.Espaldar); }
+  const q = { ...k }; delete q.plantilla; delete q.entera; delete q.cojines; if (k.cojines) q.cojinesSueltos = k.cojines === 'si';
+  for (const [a, b] of [['Ancho', 'ancho'], ['Alto', 'alto'], ['Fondo', 'fondo'], ['Puestos', 'puestos']]) if (+e[a] > 0) q[b] = +e[a]; if (p && /^#[0-9a-f]{6}$/i.test(p.Color)) q.color = p.Color;
+  return { plantilla: k.plantilla, nombre: (p || e).Nombre, parametros: q, entera: k.entera === 'si', fase: p ? 3 : 0 };
+}
+let marco = null, abierto3d = '', vista = null;
+/* El visor vive en su propia caja: si se volviera a insertar en la página, se recargaría */
+function tresD(caja, t, x) {
+  const m = t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x), k = t + x.ID;
+  if (!m) { marco = null; caja.replaceChildren(el('p', { class: 's' }, t === 'P' && !x.IDEsqueleto ? 'Elige el esqueleto para ver el producto en 3D.' : 'Este tipo de mueble todavía no tiene modelo 3D.')); return; }
+  if (abierto3d !== k) { marco = null; caja.replaceChildren(el('button', { onclick: () => { abierto3d = k; tresD(caja, t, busca(t, x.ID)); } }, 'Ver en 3D')); return; }
+  const src = 'despiece.html#m=' + encodeURIComponent(JSON.stringify(m));
+  if (marco && caja.contains(marco)) { if (marco.dataset.s !== src) marco.contentWindow.location.replace(new URL(src, location.href).href); }
+  else { marco = el('iframe', { title: 'Modelo 3D del mueble', src }); caja.replaceChildren(marco, el('p', { class: 's' }, 'Modelo aproximado según lo que elegiste. No sale de la foto.')); }
+  marco.dataset.s = src;
+}
+function fotos(t, x) {
+  const l = fotosDe(t, x.ID), k = t + x.ID, et = etapaFoto[k] = etapaFoto[k] || (t === 'E' ? 'Esqueleto' : x.Etapa || 'Esqueleto');
+  const inp = (c, txt, cls) => { const i = el('input', { type: 'file', accept: 'image/*', class: 'hid', capture: c && 'environment', multiple: !c, onchange: (e) => { const f = [...e.target.files]; e.target.value = ''; agrega(f, t, x.ID, etapaFoto[k]); } }); return el('label', { style: 'position:relative' }, i, el('span', { class: 'btn ' + cls, style: 'width:100%' }, txt)); };
+  return el('div', { class: 'sec' }, el('div', { class: 'shoot' }, el('b', null, '¿En qué etapa está?'), el('div', { class: 'chips' }, ETAPAS.map((e) => el('button', { 'aria-pressed': String(e === et), onclick: () => { etapaFoto[k] = e; refresca(); } }, e))), el('div', { class: 'row' }, inp(true, 'Tomar foto', 'cam'), inp(false, 'Elegir de la galería', ''))),
+    ETAPAS.filter((e) => l.some((f) => f.Etapa === e)).map((e) => el('div', { class: 'sec', style: 'gap:8px' }, el('h2', null, e), el('div', { class: 'shots' }, l.filter((f) => f.Etapa === e).map((f, i) => el('button', { class: 'im', 'aria-label': `Ver foto ${i + 1} de ${e}`, onclick: () => abre(f) }, foto(f.ID), f.espera && el('i', null, 'Por subir')))))));
+}
+const campo = (t, x, k, et, p = {}) => el('label', null, et, el(p.area ? 'textarea' : 'input', { value: x[k] ?? '', inputmode: p.num && 'decimal', type: p.type, maxlength: p.area ? 3000 : 100, onchange: (e) => { const v = e.target.value.trim(); if (k === 'Nombre' && !v) { e.target.value = x[k]; return; } if (p.num && v && !(+v.replace(',', '.') >= 0)) { toast(`${et} debe ser un número.`); e.target.value = x[k] ?? ''; return; } guarda(t, x.ID, { [k]: p.num && v ? +v.replace(',', '.') : v }); } }));
+function ficha(t, id) {
+  const x = busca(t, id); if (!x) { $('main').replaceChildren(el('div', { class: 'empty' }, el('p', null, 'Esta ficha no existe o fue borrada del Sheet.'), el('a', { class: 'btn', href: t === 'E' ? '#/esqueletos' : '#/productos' }, 'Volver'))); return; }
+  const g = (k) => (v) => guarda(t, id, { [k]: v }), arch = x.Estado === 'Archivado'; let izq, der;
+  const fin = [campo(t, x, 'Notas', 'Notas', { area: true }), el('button', { class: arch ? '' : 'bad', onclick: () => guarda(t, id, { Estado: arch ? 'Activo' : 'Archivado' }) }, arch ? 'Volver a activar' : 'Archivar')];
+  if (t === 'E') {
+    const pr = D.productos.filter((p) => p.IDEsqueleto === id && p.Estado !== 'Archivado');
+    izq = [fotos(t, x), el('div', { class: 'sec' }, el('div', { class: 'row sp' }, el('h2', null, 'Productos con este esqueleto'), el('button', { class: 'main', onclick: () => nuevo('P', id) }, 'Armar producto')), pr.length ? el('div', { class: 'grid' }, pr.map((p) => tarjeta('P', p))) : el('p', { class: 's' }, 'Ninguno todavía. Un mismo esqueleto puede tener varios, con distinta colchoneta o estilo.'))];
+    der = [campo(t, x, 'Nombre', 'Nombre'), el('label', null, 'Tipo de mueble', sel('Tipo', x.Tipo, g('Tipo'))), el('div', { class: 'f3', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' }, el('label', null, 'Espaldar', sel('Estructura', x.Estructura, g('Estructura'))), el('label', null, 'Brazo', sel('Brazo', x.Brazo, g('Brazo')))), el('div', { class: 'f3', style: 'grid-template-columns:repeat(4,minmax(0,1fr))' }, campo(t, x, 'Ancho', 'Ancho', { num: 1 }), campo(t, x, 'Alto', 'Alto', { num: 1 }), campo(t, x, 'Fondo', 'Fondo', { num: 1 }), campo(t, x, 'Puestos', 'Puestos', { num: 1 })), el('p', { class: 's' }, 'Medidas en centímetros.'), null, ...fin];
+  } else {
+    const e = busca('E', x.IDEsqueleto), fe = e ? fotosDe('E', e.ID) : [];
+    izq = [fotos(t, x), e && el('div', { class: 'sec' }, el('div', { class: 'row sp' }, el('h2', null, 'Su esqueleto'), el('a', { href: '#/E/' + e.ID }, e.Nombre)), fe.length ? el('div', { class: 'shots' }, fe.map((f, i) => el('button', { class: 'im', 'aria-label': `Ver foto ${i + 1} del esqueleto`, onclick: () => abre(f) }, foto(f.ID)))) : el('p', { class: 's' }, 'Este esqueleto no tiene fotos.'))];
+    der = [campo(t, x, 'Nombre', 'Nombre'), el('label', null, 'Esqueleto que usa', el('select', { onchange: (ev) => guarda(t, id, { IDEsqueleto: ev.target.value }) }, el('option', { value: '' }, 'Sin esqueleto registrado'), D.esqueletos.filter((q) => q.Estado !== 'Archivado' || q.ID === x.IDEsqueleto).map((q) => { const o = el('option', { value: q.ID }, q.Nombre); o.selected = q.ID === x.IDEsqueleto; return o; }))),
+      elegir('Asiento', 'Asiento', x.Asiento, g('Asiento')), elegir('Espaldar', 'Estilo del espaldar', x.Espaldar, g('Espaldar')), el('div', { class: 'f3' }, campo(t, x, 'Tela', 'Tela'), el('label', null, 'Color', el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(x.Color) ? x.Color : '#a9a49b', onchange: (ev) => guarda(t, id, { Color: ev.target.value }) })), campo(t, x, 'Pedido', 'N.º de pedido')), null, el('label', null, 'Etapa actual', el('select', { onchange: (ev) => { delete etapaFoto[t + id]; guarda(t, id, { Etapa: ev.target.value }); } }, ETAPAS.map((n) => { const o = el('option', { value: n }, n); o.selected = n === x.Etapa; return o; }))), ...fin];
+  }
+  const k = t + id; if (!vista || vista.k !== k || !$('main').contains(vista.izq)) { const d = () => el('div', { class: 'sec' }); vista = { k, cab: el('div', { class: 'row sp' }), izq: d(), a: d(), m3: d(), b: d() }; $('main').replaceChildren(vista.cab, el('div', { class: 'two' }, vista.izq, el('div', null, vista.a, vista.m3, vista.b))); }
+  const y = scrollY, c = der.indexOf(null); vista.cab.replaceChildren(el('h1', null, x.Nombre), el('a', { href: t === 'E' ? '#/esqueletos' : '#/productos' }, t === 'E' ? 'Todos los esqueletos' : 'Todos los productos')); vista.izq.replaceChildren(...izq.filter(Boolean)); vista.a.replaceChildren(...der.slice(0, c)); tresD(vista.m3, t, x); vista.b.replaceChildren(...der.slice(c + 1)); if (scrollY !== y) scrollTo(0, y);
+}
+async function abre(f) {
+  const d = $('ver'), im = el('img', { alt: `Foto de ${f.Etapa}`, src: 'data:image/jpeg;base64,' + ((cola.find((x) => x.id === f.ID) || {}).imagen || minis.get(f.ID) || '') }), baja = el('a', { class: 'btn', download: (f.Archivo || 'foto') }, 'Descargar'); baja.hidden = true;
+  d.replaceChildren(el('div', { class: 'sec' }, im, el('div', { class: 'row' }, el('button', { class: 'main', onclick: () => d.close() }, 'Cerrar'), baja, /^https:\/\/(drive|docs)\.google\.com\//.test(f.Enlace || '') && el('a', { class: 'btn', href: f.Enlace, target: '_blank', rel: 'noopener' }, 'Abrir en Drive'),
+    !f.espera && el('select', { 'aria-label': 'Etapa de la foto', style: 'width:auto', onchange: async (e) => { try { recibe(await api('cambiarFoto', { id: f.ID, etapa: e.target.value })); toast('Etapa cambiada'); refresca(); } catch (er) { toast('No se cambió. ' + motivo(er)); } } }, ETAPAS.map((n) => { const o = el('option', { value: n }, n); o.selected = n === f.Etapa; return o; })),
+    f.espera && el('button', { class: 'bad', onclick: () => { cola = cola.filter((x) => x.id !== f.ID); tx('cola', 'readwrite', (s) => s.delete(f.ID)).catch(() => {}); d.close(); pintaCola(); refresca(); } }, 'Descartar'),
+    !f.espera && el('button', { class: 'bad', onclick: async (e) => { const b = e.target; if (!b.dataset.y) { b.dataset.y = 1; b.textContent = '¿Seguro? Borrar'; return; } b.disabled = true; try { recibe(await api('borrarFoto', { id: f.ID })); d.close(); toast('Foto enviada a la papelera de Drive'); refresca(); } catch (er) { b.disabled = false; toast('No se borró. ' + motivo(er)); } } }, 'Borrar')), el('p', { class: 's' }, [f.Fecha, f.Usuario].filter(Boolean).join(' · ')))); d.showModal();
+  if (!f.espera) try { const b = await api('foto', { id: f.ID }); im.src = baja.href = 'data:image/jpeg;base64,' + b; baja.hidden = false; } catch (e) { toast('No se cargó la foto completa. ' + motivo(e)); }
+}
+
+/* ───────── Conexión: formulario ───────── */
+$('cfg').onclick = () => {
+  const u = el('input', { value: cfg.url || '', placeholder: 'https://script.google.com/macros/s/…/exec' }), k = el('input', { value: cfg.token || '', autocomplete: 'off' }), n = el('input', { value: cfg.nombre || '', maxlength: 60 });
+  dialogo('Conexión', [el('label', null, 'Dirección del Apps Script', u), el('label', null, 'Clave', k), el('label', null, 'Tu nombre', n), D && !demo() && el('div', { class: 'row' }, el('button', { type: 'button', onclick: async () => { const l = location.origin + location.pathname + '#c=' + encodeURIComponent(btoa(JSON.stringify([cfg.url, cfg.token]))); try { await navigator.clipboard.writeText(l); toast('Enlace copiado. Quien lo tenga puede ver y cambiar todo.'); } catch { prompt('Copia este enlace', l); } } }, 'Copiar enlace para otro celular'), D.enlaces.sheet && el('a', { href: D.enlaces.sheet, target: '_blank', rel: 'noopener' }, 'Abrir el Sheet'), D.enlaces.carpeta && el('a', { href: D.enlaces.carpeta, target: '_blank', rel: 'noopener' }, 'Abrir las fotos'))], 'Guardar', async () => {
+    const c = { url: u.value.trim(), token: k.value.trim(), nombre: n.value.trim() }; if (c.url && !buenaUrl(c.url)) { toast('La dirección debe empezar por https://script.google.com/macros/s/ y terminar en /exec.'); return false; }
+    const v = cfg; cfg = c; try { const d = await api('datos'); recibe(d); ls.set('taller_cfg', cfg); minis.clear(); await lee(); aviso(); refresca(); sube(); toast(demo() ? 'Modo de prueba' : 'Conectado'); } catch (e) { cfg = v; toast(motivo(e)); return false; } });
+};
+function aviso(t) { $('aviso').textContent = t || 'Modo de prueba: nada se guarda. Toca Conexión para usar tu Google Sheet.'; $('aviso').hidden = !t && !demo(); }
+
+/* ───────── Navegación ───────── */
+let ultima = '', tocando = false, pendiente = false; const luego = () => setTimeout(() => pendiente && refresca(), 60);
+addEventListener('pointerdown', () => tocando = true, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { tocando = false; luego(); }, true); addEventListener('focusout', luego);
+function refresca() {
+  if (!D) return; const m = location.hash.match(/^#\/([EP])\/([\w-]+)$/), t = m ? m[1] : location.hash === '#/productos' ? 'P' : 'E';
+  document.querySelectorAll('nav a').forEach((a) => a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (ultima !== location.hash) { ultima = location.hash; texto = ''; marco = null; abierto3d = ''; scrollTo(0, 0); }
+  else { // no borrar lo que alguien está escribiendo ni quitar un botón que se está tocando
+    const a = document.activeElement; if (tocando) { pendiente = true; return; }
+    if (a && $('main').contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/file|color/.test(a.type))) { pendiente = true; return; }
+  }
+  pendiente = false;
+  m ? ficha(t, m[2]) : lista(t);
+}
+addEventListener('hashchange', refresca);
+(async () => {
+  D = demo() ? null : ls.get('taller_datos'); aviso(); await lee(); if (D) refresca(); else $('main').replaceChildren(el('p', { class: 's' }, 'Cargando…'));
+  try { recibe(await api('datos')); aviso(); refresca(); sube(); } catch (e) { aviso(D ? 'Mostrando lo último que se cargó. ' + motivo(e) : motivo(e)); if (!D) $('main').replaceChildren(el('div', { class: 'empty' }, el('p', null, 'No se pudieron cargar los datos.'), el('button', { onclick: () => location.reload() }, 'Reintentar'))); }
+})();
