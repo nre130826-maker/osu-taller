@@ -5,8 +5,8 @@
 <meta name="claude:search" content="Herramienta que convierte la foto de un mueble en un modelo 3D que se desarma pieza por pieza. Se sube una imagen, Claude identifica las partes y se ven en vista explosionada con lista de piezas, medidas, materiales y armado paso a paso. Muestra esqueleto, suspensión, espumado y tapizado por capas, y salas reclinables o esquineras. También: vista explosionada, exploded view, teardown, lista de corte.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1122);--ink:light-dark(#22132b,#f6effb);--soft:light-dark(#665573,#bfaecb);--stage:light-dark(#dfdedb,#2b2a2d);--line:light-dark(#ddd1e8,#463456);--fill:light-dark(#f3edf9,#2a1c35);--hot:light-dark(#c92d12,#ff7a5c);--onhot:light-dark(#fff,#22132b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--ink:#0f1f3d;--soft:#51607d;--line:#d3dbe8;--fill:#eef2f9;--hot:#1f4fa0;--onhot:#fff;--bg:#fff;--stage:#e4e8ef}
+:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -440,7 +440,7 @@ const sun=new THREE.DirectionalLight(0xfff3e2,1.7);sun.castShadow=true;sun.shado
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.ShadowMaterial({opacity:.3}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;sc.add(floor);
 const root=new THREE.Group();sc.add(root);
 
-let selK=0,spot=null;const pin=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,14),new THREE.MeshBasicMaterial({color:0xe0301e,depthTest:false,toneMapped:false}));pin.renderOrder=9;
+let selK=0,spot=null;const pin=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,14),new THREE.MeshBasicMaterial({color:0x1f4fa0,depthTest:false,toneMapped:false}));pin.renderOrder=9;
 function unpin(){sel=-1;selK=0;spot=null;pin.removeFromParent()}
 let model=null,parts=[],sel=-1,hidden=new Set(),goal=1,step=0,phase=3,rec=0,dirty=true,rad=0,past=[],userTags=true;
 function build(m,o={}){
@@ -505,7 +505,7 @@ let last=0,wasCov=false;const under=p=>{const q=model.piezas[p.i];return q.capa!
 function frame(now=0){
  requestAnimationFrame(frame);const dt=Math.min(.12,(now-last)/1000);last=now;if(!model)return;let mv=false;recline();const shut=model.plantilla&&phase===3&&!step&&!hidden.size&&parts.every(p=>p.t<.004),peel=shut&&sel>=0&&(under({i:sel})||model.piezas[sel].nuevo&&lv(model.piezas[sel])<3)?lv(model.piezas[sel]):-1,covered=shut&&peel<0,cv=covered+':'+peel;if(cv!==wasCov){wasCov=cv;dirty=true}
  for(const p of parts){const g=want(p),d=g-p.t;if(d){p.t=still||Math.abs(d)<.002?g:p.t+d*(1-Math.exp(-dt*5.2));mv=true}p.me.visible=shown(p)&&!(covered&&under(p))&&!(peel>=0&&lv(model.piezas[p.i])>peel);p.me.position.copy(p.home);p.me.quaternion.copy(p.me.userData.q);if(moves(p)){p.me.position.applyMatrix4(RM);p.me.quaternion.premultiply(RQ)}p.me.position.addScaledVector(p.e,p.t);
-  const on=p.i===sel||step&&model.piezas[p.i].paso===step;p.mat.emissive.set(on?0xc92d12:0);p.mat.emissiveIntensity=.38}
+  const on=p.i===sel||step&&model.piezas[p.i].paso===step;p.mat.emissive.set(on?0x1f4fa0:0);p.mat.emissiveIntensity=.38}
  if(mv||!rad){fit();dirty=true}
  if(oc.update())dirty=true;
  if(dirty){dirty=false;R.render(sc,cam);labels()}

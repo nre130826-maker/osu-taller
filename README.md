@@ -1,4 +1,4 @@
-# OSU · Taller
+# Esencial · Taller
 
 Fotos de esqueletos, productos en proceso y productos terminados.
 
@@ -12,7 +12,7 @@ Fotos de esqueletos, productos en proceso y productos terminados.
 
 ### 1. Apps Script
 1. En https://script.google.com crea un **proyecto nuevo** y pega `apps-script/Code.gs`.
-2. Elige la función **`setup`** y toca **Ejecutar**. Acepta los permisos. Crea la carpeta `OSU Taller` en Drive con el Sheet, y la clave.
+2. Elige la función **`setup`** y toca **Ejecutar**. Acepta los permisos. Crea la carpeta `Esencial Taller` en Drive con el Sheet, y la clave.
 3. En el **registro de ejecución** aparecen la clave y los enlaces. Para verlos otra vez, ejecuta `verClave`.
 4. **Implementar › Nueva implementación › Aplicación web**: ejecutar como *yo*, acceso *cualquier usuario*. Copia la dirección que termina en `/exec`.
 
@@ -38,4 +38,4 @@ La columna `Modelo3D` de Opciones le dice al visor cómo dibujar cada estilo:
 `textura=cuadros`, `capitone`, `canales` o `liso`; `cojines=si`; `entera=si` (colchoneta de una sola pieza);
 `brazo=recto`, `curvo` o `ninguno`; `espaldar=fijo` o `reclinable`. Vacía, el estilo se guarda pero no cambia el 3D.
 
-Las fotos quedan en `OSU Taller/Esqueletos/<nombre>` y `OSU Taller/Productos/<nombre>`. Borrar una foto la manda a la papelera de Drive.
+Las fotos quedan en `Esencial Taller/Esqueletos/<nombre>` y `Esencial Taller/Productos/<nombre>`. Borrar una foto la manda a la papelera de Drive.

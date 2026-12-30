@@ -1,5 +1,5 @@
 /**
- * OSU · Taller — esqueletos, productos y fotos.
+ * Esencial · Taller — esqueletos, productos y fotos.
  * Memoria: Google Sheet + Drive. Cerebro: este Apps Script. Vista: GitHub Pages.
  *
  * 1. Pega este archivo en un proyecto nuevo de script.google.com.
@@ -33,15 +33,15 @@ var OPCIONES = [
 /* ───────── Instalación ───────── */
 function setup() {
   var P = PropertiesService.getScriptProperties();
-  if (!P.getProperty('CARPETA_ID')) P.setProperty('CARPETA_ID', DriveApp.createFolder('OSU Taller').getId());
+  if (!P.getProperty('CARPETA_ID')) P.setProperty('CARPETA_ID', DriveApp.createFolder('Esencial Taller').getId());
   var raiz = DriveApp.getFolderById(P.getProperty('CARPETA_ID'));
   if (!P.getProperty('SHEET_ID')) {
-    var nuevo = SpreadsheetApp.create('OSU Taller · Base de datos');
+    var nuevo = SpreadsheetApp.create('Esencial Taller · Base de datos');
     P.setProperty('SHEET_ID', nuevo.getId());
     DriveApp.getFileById(nuevo.getId()).moveTo(raiz);
   }
   if (!P.getProperty('MINIS_ID')) {
-    var m = SpreadsheetApp.create('OSU Taller · Miniaturas (no editar)');
+    var m = SpreadsheetApp.create('Esencial Taller · Miniaturas (no editar)');
     P.setProperty('MINIS_ID', m.getId());
     m.getSheets()[0].setName('Minis').getRange(1, 1, 1, 2).setValues([['ID', 'Imagen']]);
     DriveApp.getFileById(m.getId()).moveTo(raiz);
@@ -52,7 +52,7 @@ function setup() {
     if (ss.getSheetByName(n)) return;
     var sh = ss.insertSheet(n), H = HOJAS[n];
     H.forEach(function (c, i) { if (NUMERICAS.indexOf(c) < 0) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
-    sh.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#0b6b36').setFontColor('#ffffff');
+    sh.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#14284f').setFontColor('#ffffff');
     sh.setFrozenRows(1);
     if (n === 'Opciones') sh.getRange(2, 1, OPCIONES.length, 4).setValues(OPCIONES.map(function (o, i) { return o.concat([i + 1]); }));
   });
@@ -72,7 +72,7 @@ function cambiarClave() {
 }
 
 /* ───────── API ───────── */
-function doGet() { return json_({ ok: true, data: 'OSU Taller está en línea. Usa la página web.' }); }
+function doGet() { return json_({ ok: true, data: 'Esencial Taller está en línea. Usa la página web.' }); }
 function doPost(e) {
   try {
     var p = JSON.parse(e.postData.contents), clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
