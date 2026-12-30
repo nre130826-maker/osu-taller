@@ -559,12 +559,27 @@ function change(i,c){
   if(l.length===p.instancias.length)o.di=l.map((q,k)=>Object.fromEntries(['p','r','e'].map(z=>[z,q[z].map((v,j)=>v-p.instancias[k][z][j])])));else{o.li=l;o.n0=p.instancias.length}}
  return o}
 let fijas=new Set(),cargando=false,dicho='';/* avisa al catálogo cada cambio para que lo guarde */
-function avisa(){if(cargando||!document.body.classList.contains('solo'))return;const j=JSON.stringify((model.mods||[]).filter(x=>!fijas.has(x.id)));if(j===dicho)return;dicho=j;parent.postMessage({tipo:'despiece',mods:j},location.origin)}
+function avisa(){if(cargando||!document.body.classList.contains('solo'))return;const j=JSON.stringify((model.mods||[]).filter(x=>!fijas.has(x.id)));if(j===dicho)return;dicho=j;parent.postMessage({tipo:'despiece',mods:j,...(live()?{}:{modelo:JSON.stringify(entero(model))})},location.origin)}
+/* ---------- Paso al taller: un archivo con el despiece y sus fotos ---------- */
+let usadas=[];
+const r2=v=>Math.round(v*100)/100;
+/* El modelo completo, sin los valores que ya son por defecto, para que quepa en una celda */
+function entero(m){return{nombre:m.nombre,medidas:m.medidas.map(r2),pasos:m.pasos,...(m.reclina?{reclina:m.reclina}:{}),piezas:m.piezas.map(p=>{const o={nombre:p.nombre,material:p.material,acabado:p.acabado,color:p.color,forma:p.forma,size:p.size.map(r2),paso:p.paso,capa:p.capa};
+ for(const k of['grupo','vivo','extra','nuevo','cambiada','eje','textura'])if(p[k])o[k]=p[k];if(!p.visible)o.visible=false;if(p.bisel!==.6)o.bisel=r2(p.bisel);if(p.grosor!==5)o.grosor=r2(p.grosor);
+ for(const k of['puntos','hueco'])if(p[k])o[k]=p[k].map(q=>q.map(r2));o.instancias=p.instancias.map(q=>({p:q.p.map(r2),e:q.e.map(r2),...(q.r.some(v=>Math.abs(v)>.005)?{r:q.r.map(r2)}:{})}));return o})}}
+function paraTaller(){
+ const m=model;if(!live()||m.piezas.some(p=>p.extra))return{modelo:entero(m),mods:(m.mods||[]).map(({id,texto,capa})=>({id,texto,...(capa?{capa}:{})}))};
+ const base=PLANT[m.plantilla].arma({plantilla:m.plantilla,parametros:m.parametros}).piezas,capa=o=>CAPAS.indexOf((o.pieza||findRef(base,o.r)||findRef(m.piezas,o.r)||{capa:'tela'}).capa),mios=m.mods||[],fijos=CORR.filter(c=>c.plantilla===m.plantilla&&!mios.some(x=>x.id===c.id));
+ const mods=[...fijos,...mios].map(x=>{const far=x.donde&&Object.keys(x.donde).some(k=>m.parametros[k]!==x.donde[k]),ops=(x.ops||[]).filter(o=>!far||o.op!=='agregar').map(o=>{if(!far||o.op!=='cambiar')return o;const{ds,di,li,n0,...q}=o;const c={...q.c};delete c.forma;delete c.puntos;return{...q,c}});
+  return{id:x.id,texto:x.texto,ops,base:x.base,capa:CAPAS[Math.max(0,...ops.map(capa))]}}).filter(x=>x.ops.length);
+ return{modelo:{plantilla:m.plantilla,nombre:m.nombre,parametros:m.parametros},mods}}
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
+const archivo=async()=>JSON.stringify({formato:'esencial-despiece',version:1,...paraTaller(),fotos:await Promise.all(usadas.map(b64))});
 const WHO={huevo:'las sillas huevo',sala:'las salas'};
 function showMods(){const l=(model.mods||[]).filter(x=>!fijas.has(x.id)),lv0=live();$('mods').hidden=!l.length;$('always').hidden=!LDB;$('always').textContent=lv0?`Usar siempre en ${WHO[model.plantilla]}`:'Recordar como reglas';$('scope').textContent=!LDB?'':lv0?(model.plantilla==='sala'?'Las formas y posiciones se repiten solo en salas con el mismo brazo y la misma forma. Lo demás, en todas.':'Las próximas ya saldrán con estos cambios.'):'Claude las tendrá en cuenta en los próximos despieces.';
  $('ml').replaceChildren(...l.map(x=>{const r=mk('div','lib'),t=mk('span','',x.texto);t.style.cssText='flex:1;font-size:15px';r.append(t);if(lv0&&x.ops){const b=mk('button','','Quitar');b.setAttribute('aria-label','Quitar cambio: '+x.texto);b.onclick=()=>{const m=remake({mods:model.mods.filter(y=>y.id!==x.id)});past.push(JSON.stringify(model));unpin();step=0;hidden.clear();build(m,{keep:true})};r.append(b)}return r}))}
 function setStep(n){const up=n>step;step=n;if(n&&up)parts.forEach(p=>{if(model.piezas[p.i].paso===n)p.t=1});else if(!n)parts.forEach(p=>p.t=0);rad=0;paint()}
-function load(m,o={}){note('');if(!o.nopast)past=[];step=0;goal=1;phase=3;rec=0;side={};build(m)}
+function load(m,o={}){if(!o.fotos)usadas=[];note('');if(!o.nopast)past=[];step=0;goal=1;phase=3;rec=0;side={};build(m)}
 EX.forEach(e=>{const b=mk('button','',e.nombre);b.onclick=()=>load(clean(e));$('ex').append(b)});
 $('exp').oninput=e=>{goal=e.target.value/100;$('toggle').textContent=goal>.5?'Armar':'Desplegar';dirty=true;keep()};
 $('toggle').onclick=()=>{goal=goal>.5?0:1;paint()};
@@ -732,7 +747,7 @@ $('doteach').onclick=async()=>{const t=$('teach').value.trim(),T=$('tmsg');if(!t
  catch(e){T.textContent=e?.code==='cancelled'?'':WHY[e?.code]||'No se pudo guardar. Inténtalo de nuevo.'}finally{busy=null;$('stop').hidden=true;pics()}};
 
 /* ---------- Guardar y descargar ---------- */
-const slug=()=>model.nombre.normalize('NFD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'mueble';
+const slug=()=>model.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'mueble';
 function dl(d){if(!d)return;$('csv').hidden=$('png').hidden=false;const sv=(filename,data)=>d.save({filename,data}).catch(()=>{});
   $('csv').onclick=()=>{const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};sv(slug()+'-piezas.csv',new Blob(['\ufeff'+[['N.º','Pieza','Cantidad','Etapa','Ancho cm','Alto cm','Fondo cm','Material','Origen'],...model.piezas.map((p,i)=>[i+1,p.nombre,p.instancias.length,p.capa,...p.size.map(f1),p.material,p.visible?'Visible en la foto':model.plantilla?'Estándar de taller':'Supuesta'])].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'}))};
   $('png').onclick=()=>{R.render(sc,cam);const g=R.domElement,k=g.width/stage.clientWidth,c=document.createElement('canvas');c.width=g.width;c.height=g.height;const x=c.getContext('2d'),cs=getComputedStyle($('left')),ink=getComputedStyle($('name')).color,bg=getComputedStyle(document.body).backgroundColor;
@@ -770,10 +785,11 @@ function start(d){d=d||{};if(Array.isArray(d.f))F.forEach((i,k)=>$(i).value=d.f[
 /* Visor dentro del catálogo del taller: el mueble llega en la dirección, #m={plantilla,parametros,entera,fase} */
 function visor(keep){let q;try{q=JSON.parse(decodeURIComponent(location.hash.slice(3)))}catch{return false}
  const ent=q.entera===true?[{id:'entera',texto:'Colchoneta entera',ops:['Espuma de asiento','Guata de asiento','Funda de asiento'].map(n=>({op:'unir',r:{n,k:0,x:false}}))}]:[],libre=a=>cleanMods(a).map(({donde,...x})=>x),her=libre(q.heredados),pro=libre(q.mods),ej=Number.isInteger(q.ejemplo)&&EX[q.ejemplo];
- const m=clean(ej?ej:{plantilla:q.plantilla,nombre:q.nombre,parametros:q.parametros,mods:[...ent,...her,...pro]});if(!m)return false;
+ const m=clean(ej?ej:q.modelo&&typeof q.modelo==='object'?{...q.modelo,nombre:q.nombre,mods:[...her,...pro]}:{plantilla:q.plantilla,nombre:q.nombre,parametros:q.parametros,mods:[...ent,...her,...pro]});if(!m)return false;
  document.body.classList.add('solo');fijas=new Set(['entera',...her.map(x=>x.id)]);dicho=JSON.stringify((m.mods||[]).filter(x=>!fijas.has(x.id)));cargando=true;
  if(keep&&q.clave===ultClave){unpin();past=[];step=Math.min(step,m.pasos.length);build(m,{keep:true})}else{load(m);goal=1;phase=Math.round(num(q.fase,3,0,3));size();view('iso',true);paint()}cargando=false;ultClave=q.clave;return true}
 let ultClave=null;
+addEventListener('message',async e=>{if(e.source===parent&&e.origin===location.origin&&e.data?.tipo==='pide')parent.postMessage({tipo:'archivo',archivo:await archivo()},location.origin)});
 const enVisor=location.hash.startsWith('#m=')&&visor();if(enVisor){addEventListener('hashchange',()=>visor(true));new ResizeObserver(()=>parent.postMessage({tipo:'alto',alto:Math.ceil(document.body.getBoundingClientRect().height)},location.origin)).observe(document.body)}
 size();if(!enVisor)window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 boot();frame();

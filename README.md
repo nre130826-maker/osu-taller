@@ -45,9 +45,9 @@ Al guardar un producto se guarda también su esqueleto, o se le asigna uno que y
 
 ### Despiece desde una foto
 
-La página envía la foto al Apps Script y este se la muestra a Claude, que elige el tipo, el estilo y las medidas aproximadas.
-La clave de Anthropic se guarda solo en las propiedades del script (`CLAUDE_API_KEY`), nunca en este repositorio.
-Después de ponerla se ejecuta `probarFoto` una vez. `FOTOS_POR_DIA` limita el gasto diario.
+En la página de Claude se sube la foto, se revisa el despiece y se toca **Descargar para el taller**. El archivo `.json` trae el despiece y la foto.
+En la pestaña Despiece se sube con **Subir archivo** y se guarda en Esqueletos o en Productos. Funciona con cualquier mueble y no tiene costo aparte.
+En el Sheet queda en la columna `Despiece`, como primer elemento con `id: "modelo"`.
 
 La pestaña muestra el mueble por etapas: esqueleto, suspensión, espumado y tapizado. Al tocar una pieza se puede agregar
 madera o espuma en ese punto, unirla, duplicarla, quitarla o cambiar sus medidas. Los cambios se guardan en la columna `Despiece`
