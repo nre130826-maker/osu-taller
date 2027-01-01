@@ -406,7 +406,7 @@ function globo(p,sd){
 /* concha: pared curva envolvente (poltronas redondas). puntos=[radio,altura] del contorno exterior; borde=[ángulo desde atrás,altura] */
 const interp=(l,x)=>{if(x<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(x<=l[i][0]){const[a,p]=l[i-1],[b,q]=l[i],P=l[i-2]?.[1]??p-(q-p),Q=l[i+1]?.[1]??q+(q-p),t=(x-a)/(b-a||1),A=l[i-2]?.[0]??a-(b-a),B=l[i+1]?.[0]??b+(b-a),m=(q-P)/(b-A||1)*(b-a),n=(Q-p)/(B-a||1)*(b-a);return(2*t**3-3*t*t+1)*p+(t**3-2*t*t+t)*m+(-2*t**3+3*t*t)*q+(t**3-t*t)*n}return l.at(-1)[1]};
 function conchaRaw(p){
- const c=p.concha,pf=p.puntos.map(([x,y])=>[y,x]).sort((a,b)=>a[0]-b[0]),R=y=>interp(pf,y)-c.sep,D=Math.PI/180,T=p.grosor,tuft=p.textura==='capitone',NA=tuft?220:96,NI=tuft?72:22,NC=tuft?18:8;
+ const c=p.concha,pf=p.puntos.map(([x,y])=>[y,x]).sort((a,b)=>a[0]-b[0]),R=y=>interp(pf,y)-c.sep,D=Math.PI/180,T=p.grosor,tuft=p.textura==='capitone',can=p.textura==='canales',NA=tuft?220:can?240:96,NI=tuft?72:22,NC=tuft?18:can?14:8;
  const lim=y=>{const f=Math.asin(Math.min(1,c.corte/Math.max(1,R(y))))/D;return c.frente?[180-f,180+f]:c.corte?[-180+f,180-f]:[c.desde,c.hasta]};
  /* sección: exterior de abajo arriba, borde redondeado, interior de arriba abajo */
  const sec=(u,out)=>{const w=y=>{const[a,b]=lim(y);return a+(b-a)*u},alto=t=>{let y=0;for(let i=0;i<4;i++){const a=Math.abs(((w(y)+540)%360)-180),h=interp(c.borde,a)-c.tapa,b=interp(c.base,a);y=b+(h-b)*t}return y};
@@ -415,6 +415,7 @@ function conchaRaw(p){
   const arcL=Math.PI/2*(T+c.tapa)/2;for(let i=c.lamina?0:1;i<=NC;i++){const f=i/NC*Math.PI;if(c.tapa)put(yt,T/2*(1-Math.cos(f)),(i/NC-.5)*arcL,Math.sin(f)*c.tapa);else if(i===NC)put(yt,T,0)}
   for(let i=1;i<=NI;i++){const y=alto(1-i/NI);put(y,T,(c.tapa?arcL/2:0)+yt-y)}
   if(tuft)for(const q of L){const A=q.a/c.angulo+q.v/c.fila/2,B=q.a/c.angulo-q.v/c.fila/2,fa=Math.abs(Math.sin(Math.PI*A)),fb=Math.abs(Math.sin(Math.PI*B)),bt=(fa*fb)**14,k=Math.max(fa**16,fb**16)*.5+bt*.5,s=q.v<0?.45*Math.max(0,1+q.v/(arcL/2)*1.02):Math.min(1,.45+q.v/9);q.k=(1-k)*2.6*s}
+  if(can)for(const q of L)q.k=5*(Math.abs(Math.sin(Math.PI*q.a/c.angulo))**.5-1);
   return L};
  const vw=q=>{const a=q.a*D;return[q.r*Math.sin(a),q.y,-q.r*Math.cos(a)]},G=[];for(let i=0;i<=NA;i++)G.push(sec(i/NA).map(q=>({...q,P:vw(q)})));
  /* el relleno del capitoné sale en la dirección de la superficie */

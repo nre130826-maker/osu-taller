@@ -49,6 +49,11 @@ En la página de Claude se sube la foto, se revisa el despiece y se toca **Desca
 En la pestaña Despiece se sube con **Subir archivo** y se guarda en Esqueletos o en Productos. Funciona con cualquier mueble y no tiene costo aparte.
 En el Sheet queda en la columna `Despiece`, como primer elemento con `id: "modelo"`.
 
+### Salas por partes
+
+Los esqueletos llamados `Sala Londres · Parte A · Sofá cama`, `Sala Londres · Parte B · ...` o `Sala Ferrari · Completa` se agrupan en una sola tarjeta y se enlazan entre sí.
+El nombre de la sala debe ser igual en todas sus partes. El producto se enlaza por el esqueleto que usa.
+
 La pestaña muestra el mueble por etapas: esqueleto, suspensión, espumado y tapizado. Al tocar una pieza se puede agregar
 madera o espuma en ese punto, unirla, duplicarla, quitarla o cambiar sus medidas. Los cambios se guardan en la columna `Despiece`
 de la ficha. Los de un esqueleto pasan a todos sus productos.
