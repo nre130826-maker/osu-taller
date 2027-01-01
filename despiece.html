@@ -302,7 +302,7 @@ function clean(m){
   if(!ins.length)return null;
   let pts=Array.isArray(p.puntos)?p.puntos.slice(0,140).filter(Array.isArray).map(q=>[num(q[0],0,-600,600),num(q[1],0,-600,600)]):null;
   let forma=FORMAS.includes(p.forma)?p.forma:'caja';const co=forma==='concha'?limpiaConcha(p.concha):null;if((forma==='perfil'||forma==='globo'||forma==='concha')&&(!pts||pts.length<3))forma='caja';
-  return{nombre:str(p.nombre,60,'Pieza'),material:str(p.material,80),acabado:ACAB.includes(p.acabado)?p.acabado:'tela',color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#b9a58c',forma,size,instancias:ins,paso:Math.round(num(p.paso,1,1,45)),visible:p.visible!==false,capa:CAPAS.includes(p.capa)?p.capa:p.forma==='resortes'||p.forma==='zigzag'?'suspension':p.acabado==='espuma'?'espuma':['tela','cuero'].includes(p.acabado)?'tela':'esqueleto',grupo:p.grupo==='espaldar'?'espaldar':'',vivo:p.vivo===true,...(p.extra?{extra:true}:{}),...(p.nuevo?{nuevo:true}:{}),...(p.cambiada?{cambiada:true}:{}),bisel:num(p.bisel,.6,.1,12),grosor:num(p.grosor,5,.5,100),eje:['x','y','z'].includes(p.eje)?p.eje:null,textura:['canales','capitone','cuadros'].includes(p.textura)?p.textura:'',...(forma==='perfil'||forma==='globo'?{puntos:pts}:forma==='concha'?{puntos:pts,concha:co}:{}),...(Array.isArray(p.hueco)&&p.hueco.length>2&&p.hueco.every(Array.isArray)?{hueco:p.hueco.slice(0,30).map(q=>[num(q[0],0,-300,300),num(q[1],0,-300,300)])}:{})}}).filter(Boolean);
+  return{nombre:str(p.nombre,60,'Pieza'),material:str(p.material,80),acabado:ACAB.includes(p.acabado)?p.acabado:'tela',color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#b9a58c',forma,size,instancias:ins,paso:Math.round(num(p.paso,1,1,45)),visible:p.visible!==false,capa:CAPAS.includes(p.capa)?p.capa:p.forma==='resortes'||p.forma==='zigzag'?'suspension':p.acabado==='espuma'?'espuma':['tela','cuero'].includes(p.acabado)?'tela':'esqueleto',grupo:p.grupo==='espaldar'?'espaldar':'',vivo:p.vivo===true,...(/^[a-z0-9-]{1,40}\/\d{1,2}e?$/.test(p.malla)?{malla:p.malla}:{}),...(p.extra?{extra:true}:{}),...(p.nuevo?{nuevo:true}:{}),...(p.cambiada?{cambiada:true}:{}),bisel:num(p.bisel,.6,.1,12),grosor:num(p.grosor,5,.5,100),eje:['x','y','z'].includes(p.eje)?p.eje:null,textura:['canales','capitone','cuadros'].includes(p.textura)?p.textura:'',...(forma==='perfil'||forma==='globo'?{puntos:pts}:forma==='concha'?{puntos:pts,concha:co}:{}),...(Array.isArray(p.hueco)&&p.hueco.length>2&&p.hueco.every(Array.isArray)?{hueco:p.hueco.slice(0,30).map(q=>[num(q[0],0,-300,300),num(q[1],0,-300,300)])}:{})}}).filter(Boolean);
  if(!piezas.length)return null;
  piezas.sort((a,b)=>CAPAS.indexOf(a.capa)-CAPAS.indexOf(b.capa));
  const used=[...new Set(piezas.map(p=>p.paso))].sort((a,b)=>a-b),old=Array.isArray(m.pasos)?m.pasos:[];
@@ -312,14 +312,14 @@ function clean(m){
 }
 
 /* ---------- Correcciones: cambios guardados como diferencias, para repetirlos en otra medida ---------- */
-let CORR=[];const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8),CK=['nombre','material','acabado','color','forma','puntos','eje','bisel','grosor','textura','vivo','capa','grupo','visible'];
+let CORR=[];const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8),CK=['nombre','material','acabado','color','forma','puntos','eje','bisel','grosor','textura','vivo','capa','grupo','visible','malla'];
 const refOf=(m,i)=>{const p=m.piezas[i];return{n:p.nombre,x:!!p.extra,k:m.piezas.slice(0,i).filter(q=>q.nombre===p.nombre&&!q.extra===!p.extra).length}};
 const findRef=(l,r)=>r&&l.filter(p=>p.nombre===r.n&&!p.extra===!r.x)[r.k];
 function resize(p,v){v=v.map(x=>num(x,5,.3,600));if(p.puntos&&p.forma!=='concha'){const ax=p.eje||'z',c=ax==='x'||p.forma==='globo'?[2,1]:ax==='y'?[0,2]:[0,1];p.puntos=p.puntos.map(q=>[0,1].map(j=>q[j]*v[c[j]]/p.size[c[j]]))}p.size=v}
 function fuse(l){
  const E=r=>new THREE.Quaternion().setFromEuler(new THREE.Euler(...r.map(v=>v*Math.PI/180))),f=l[0].instancias[0].r,all=l.flatMap(p=>p.instancias.map(q=>({s:p.size,q}))),same=all.every(a=>a.q.r.every((v,k)=>Math.abs(v-f[k])<1)),Q=same?E(f):new THREE.Quaternion(),I=Q.clone().invert(),b=new THREE.Box3();
  for(const{s,q}of all){const W=I.clone().multiply(E(q.r));for(let c=0;c<8;c++)b.expandByPoint(new THREE.Vector3(...s.map((v,k)=>(c>>k&1?.5:-.5)*v)).applyQuaternion(W).add(new THREE.Vector3(...q.p).applyQuaternion(I)))}
- const p=l[0];p.size=b.getSize(new THREE.Vector3()).toArray();if(!['caja','cojin','marco'].includes(p.forma)){p.forma=['espuma','tela'].includes(p.capa)?'cojin':'caja';delete p.puntos;delete p.hueco}
+ const p=l[0];delete p.malla;p.size=b.getSize(new THREE.Vector3()).toArray();if(!['caja','cojin','marco'].includes(p.forma)){p.forma=['espuma','tela'].includes(p.capa)?'cojin':'caja';delete p.puntos;delete p.hueco}
  p.instancias=[{p:b.getCenter(new THREE.Vector3()).applyQuaternion(Q).toArray(),r:same?[...f]:[0,0,0],e:[0,1,2].map(k=>all.reduce((a,x)=>a+x.q.e[k],0)/all.length)}];
 }
 function applyMod(m,mod,only){
@@ -372,7 +372,18 @@ function rbox([w,h,d],r,tex,sd=0){
  if(tex||soft)smooth(g,-1);return g;
 }
 function lay(g,axis){if(axis==='x')g.rotateY(Math.PI/2);if(axis==='y')g.rotateX(-Math.PI/2);return g}
+/* Mallas moldeadas en Blender: "archivo/pieza" (con "e" al final va en espejo). Mientras llegan, o si no cargan, se ve la forma sencilla */
+const MALLAS={};
+function pideMalla(f){if(MALLAS[f])return;const M=MALLAS[f]={};fetch('mallas/'+f+'.bin?v=1').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{const n=new DataView(b).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));let o=4+n;
+  M.l=H.map(h=>{const q={...h,o};o+=(h.v*11+h.t*6+3)&~3;return q});M.b=b;if(model&&model.piezas.some(p=>p.malla&&p.malla.startsWith(f+'/')))build(model,{keep:true})}).catch(()=>{M.no=true;setTimeout(()=>delete MALLAS[f],15000)})}
+const hayMalla=p=>{if(!p.malla)return null;const[f,k]=p.malla.split('/');pideMalla(f);const M=MALLAS[f];return M.l&&M.l[parseInt(k)]?{b:M.b,h:M.l[parseInt(k)],e:k.endsWith('e')}:null};
+function malla(p,{b,h,e}){
+ const n=h.v,P=new Int16Array(b,h.o,n*3),I=new Uint16Array(b,h.o+n*6,h.t*3),N=new Int8Array(b,h.o+n*6+h.t*6,n*3),T=new Uint8Array(b,h.o+n*9+h.t*6,n),X=new Uint8Array(b,h.o+n*10+h.t*6,n),k=p.size.map((v,i)=>v/h.s[i]),v=new Float32Array(n*3),m=new Float32Array(n*3),c=new Float32Array(n*3),uv=new Float32Array(n*2);
+ for(let i=0;i<n;i++){const a=i*3;for(let j=0;j<3;j++){const s=e&&!j?-1:1;v[a+j]=s*P[a+j]/200*k[j];m[a+j]=s*N[a+j]/127/k[j];c[a+j]=T[i]/170}const x=X[i];uv[i*2]=v[a+(x===0?2:0)]/40;uv[i*2+1]=v[a+(x===1?2:1)]/40}
+ const g=new THREE.BufferGeometry(),A=(q,w,z)=>g.setAttribute(q,new THREE.BufferAttribute(w,z));A('position',v,3);A('normal',m,3);A('color',c,3);A('uv',uv,2);g.normalizeNormals();const ix=new Uint16Array(I);if(e)for(let i=0;i<ix.length;i+=3){const t=ix[i];ix[i]=ix[i+1];ix[i+1]=t}g.setIndex(new THREE.BufferAttribute(ix,1));return g;
+}
 function geo(p,sd=0){
+ const hm=hayMalla(p);if(hm)return malla(p,hm);
  const [w,h,d]=p.size,mn=Math.min(w,h,d);
  if(p.forma==='cojin')return rbox(p.size,Math.min(9,mn*(p.textura?.24:.36)),p.textura,sd);
  if(p.forma==='esfera'){const g=new THREE.SphereGeometry(.5,32,20);g.scale(w,h,d);return g}
@@ -459,6 +470,7 @@ function material(p){
  const a=p.acabado,o={color:new THREE.Color(p.color).convertSRGBToLinear(),roughness:{madera:.6,tela:.95,cuero:.45,metal:.32,espuma:1,vidrio:.08,plastico:.4}[a],metalness:a==='metal'?.65:0};
  if(a==='madera'||a==='tela'||a==='espuma'){o.map=o.bumpMap=texture(a);o.bumpScale=a==='madera'?.12:.2}
  if(a==='vidrio')Object.assign(o,{transparent:true,opacity:.42});
+ if(hayMalla(p)){o.vertexColors=true;if(a==='tela'){const c=new THREE.Color(p.color).convertSRGBToLinear();return new THREE.MeshPhysicalMaterial({...o,bumpScale:.12,roughness:.82,sheen:.15,sheenRoughness:.5,sheenColor:c.lerp(new THREE.Color(1,1,1),.25)})}}
  return new THREE.MeshStandardMaterial(o);
 }
 
@@ -483,7 +495,7 @@ function build(m,o={}){
  m.piezas.forEach((p,i)=>{const mat=material(p),g=p.forma==='resortes'?null:p.forma==='zigzag'?new THREE.TubeGeometry(new Zig(...p.size),170,.24,6):geo(p,i%7);
   p.instancias.forEach((q,k)=>{const me=g?new THREE.Mesh(g,mat):springs(p,mat);me.castShadow=me.receiveShadow=true;me.rotation.set(...q.r.map(v=>v*Math.PI/180));me.position.set(...q.p);
    const a=new THREE.Vector3(...p.size.map(v=>v/2)),box=g?new THREE.Box3().setFromObject(me,true):new THREE.Box3(new THREE.Vector3(...q.p).sub(a),new THREE.Vector3(...q.p).add(a));
-   if(p.vivo&&p.forma==='cojin')me.add(piping(p,mat));me.userData.q=me.quaternion.clone();root.add(me);parts.push({i,k,me,mat,box,home:me.position.clone(),e:new THREE.Vector3(...q.e),t:o.keep&&!step?goal:0})})});
+   if(p.vivo&&p.forma==='cojin'&&!hayMalla(p))me.add(piping(p,mat));me.userData.q=me.quaternion.clone();root.add(me);parts.push({i,k,me,mat,box,home:me.position.clone(),e:new THREE.Vector3(...q.e),t:o.keep&&!step?goal:0})})});
  spread();rad=0;if(!o.keep){unpin();hidden.clear();view('iso',true)}paint();dirty=true;avisa();
 }
 /* Separa lo que quede encimado al desplegar */
@@ -597,7 +609,7 @@ let usadas=[];
 const r2=v=>Math.round(v*100)/100;
 /* El modelo completo, sin los valores que ya son por defecto, para que quepa en una celda */
 function entero(m){return{nombre:m.nombre,medidas:m.medidas.map(r2),pasos:m.pasos,...(m.reclina?{reclina:m.reclina}:{}),piezas:m.piezas.map(p=>{const o={nombre:p.nombre,material:p.material,acabado:p.acabado,color:p.color,forma:p.forma,size:p.size.map(r2),paso:p.paso,capa:p.capa};
- for(const k of['grupo','vivo','extra','nuevo','cambiada','eje','textura'])if(p[k])o[k]=p[k];if(!p.visible)o.visible=false;if(p.bisel!==.6)o.bisel=r2(p.bisel);if(p.grosor!==5)o.grosor=r2(p.grosor);
+ for(const k of['grupo','vivo','extra','nuevo','cambiada','eje','textura','malla'])if(p[k])o[k]=p[k];if(!p.visible)o.visible=false;if(p.bisel!==.6)o.bisel=r2(p.bisel);if(p.grosor!==5)o.grosor=r2(p.grosor);
  if(p.concha)o.concha=p.concha;for(const k of['puntos','hueco'])if(p[k])o[k]=p[k].map(q=>q.map(r2));o.instancias=p.instancias.map(q=>({p:q.p.map(r2),e:q.e.map(r2),...(q.r.some(v=>Math.abs(v)>.005)?{r:q.r.map(r2)}:{})}));return o})}}
 function paraTaller(){
  const m=model;if(!live()||m.piezas.some(p=>p.extra))return{modelo:entero(m),mods:(m.mods||[]).map(({id,texto,capa})=>({id,texto,...(capa?{capa}:{})}))};

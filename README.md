@@ -49,6 +49,13 @@ En la página de Claude se sube la foto, se revisa el despiece y se toca **Desca
 En la pestaña Despiece se sube con **Subir archivo** y se guarda en Esqueletos o en Productos. Funciona con cualquier mueble y no tiene costo aparte.
 En el Sheet queda en la columna `Despiece`, como primer elemento con `id: "modelo"`.
 
+### Mallas moldeadas
+
+Una pieza puede llevar `malla: "archivo/número"`: el visor carga `mallas/archivo.bin` (modelado en Blender con simulación de tela) y usa esa forma en lugar de la sencilla.
+Con una `e` al final (`"alemana-poltrona/0e"`) la pieza va en espejo. Si el archivo no carga, se ve la forma sencilla. Al volver a generar un archivo, sube el número `?v=` de `pideMalla` en `despiece.html`.
+
+Los moldes de Blender están en `moldes/` (Python con el paquete `bpy`).
+
 ### Salas por partes
 
 Los esqueletos llamados `Sala Londres · Parte A · Sofá cama`, `Sala Londres · Parte B · ...` o `Sala Ferrari · Completa` se agrupan en una sola tarjeta y se enlazan entre sí.
