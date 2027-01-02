@@ -108,16 +108,19 @@ function cajaSala(t, x, dir) {
   return el('nav', { class: 'sala', 'aria-label': 'Partes de ' + sala }, el('b', null, sala), el('div', { class: 'partes' }, l.map((q) => b('E', q.y, q.letra ? 'Parte ' + q.letra : 'Completa', q.que)), pr.map((p) => b('P', p, 'Producto', p.Nombre === sala ? '' : p.Nombre)), el('button', { onclick: mas }, 'Agregar parte')));
 }
 function tarjetaSala(sala, l) { const n = l.filter((q) => q.letra).length, c = l.find((q) => portada('E', q.y)), f = c && portada('E', c.y); return el('a', { class: 'card', href: '#/E/' + l[0].y.ID }, el('div', { class: 'im' }, 'Sin foto', f && foto(f.ID)), el('b', null, sala), el('span', { class: 's' }, (n === 1 ? '1 parte' : n + ' partes') + (l.some((q) => !q.letra) ? ' y completa' : ''))); }
+/* Línea del producto, tomada de cómo empieza su nombre */
+const LINEAS = [['Salas', /^(m[óo]dulo )?sala/i], ['Sofá camas', /^sof[áa] cama/i], ['Sofás', /^sof[áa]/i], ['Sillas', /^(silla|poltrona)/i], ['Puffs', /^puff/i], ['Cojines', /^coj[íi]n/i], ['Base camas', /^base/i], ['Cabeceros', /^(cabecero|espaldar|piecero)/i], ['Colchones', /^(colch[óo]n|topper)/i]];
+const lineaDe = (x) => (LINEAS.find(([, r]) => r.test(x.Nombre)) || ['Otros'])[0];
 function tarjeta(t, x) { const f = portada(t, x), n = fotosDe(t, x.ID).length, e = t === 'P' && busca('E', x.IDEsqueleto);
-  return el('a', { class: 'card', href: `#/${t}/${x.ID}` }, el('div', { class: 'im' }, 'Sin foto', f && foto(f.ID), t === 'P' && el('i', null, x.Etapa)), el('b', null, x.Nombre), el('span', { class: 's' }, (t === 'E' ? [x.Tipo, x.Estructura === 'Espaldar reclinable' && 'Reclinable'] : [x.Asiento, x.Espaldar, e && !x.Asiento && !x.Espaldar && e.Nombre]).filter(Boolean).join(' · ') || (n === 1 ? '1 foto' : n + ' fotos'))); }
+  return el('a', { class: 'card', href: `#/${t}/${x.ID}` }, el('div', { class: 'im' }, 'Sin foto', f && foto(f.ID), t === 'P' && (f || x.Etapa !== 'Esqueleto') && el('i', null, x.Etapa)), el('b', null, x.Nombre), el('span', { class: 's' }, (t === 'E' ? [x.Tipo, x.Estructura === 'Espaldar reclinable' && 'Reclinable'] : [x.Asiento, x.Espaldar, e && !x.Asiento && !x.Espaldar && e.Nombre]).filter(Boolean).join(' · ') || (n === 1 ? '1 foto' : n + ' fotos'))); }
 function lista(t) {
-  const caja = el('div', { class: 'grid' }), chips = t === 'E' ? opc('Tipo').map((o) => o.Nombre).filter((n) => D.esqueletos.some((x) => x.Tipo === n)) : ['En proceso', 'Terminado'];
-  const pinta = () => { const q = texto.toLowerCase(), l = listaDe(t).filter((x) => x.Estado !== 'Archivado' && (!filtro[t] || (t === 'E' ? x.Tipo === filtro[t] : (x.Etapa === 'Terminado') === (filtro[t] === 'Terminado'))) && (!q || Object.values(x).join(' ').toLowerCase().includes(q))).sort((a, b) => String(b.Actualizado).localeCompare(String(a.Actualizado)));
+  const caja = el('div', { class: 'grid' }), chips = t === 'E' ? opc('Tipo').map((o) => o.Nombre).filter((n) => D.esqueletos.some((x) => x.Tipo === n)) : ['Sin foto', 'En proceso', 'Terminado', ...[...LINEAS.map(([n]) => n), 'Otros'].filter((n) => D.productos.some((x) => x.Estado !== 'Archivado' && lineaDe(x) === n))];
+  const pinta = () => { const q = texto.toLowerCase(), l = listaDe(t).filter((x) => x.Estado !== 'Archivado' && (!filtro[t] || (t === 'E' ? x.Tipo === filtro[t] : filtro[t] === 'Sin foto' ? !portada('P', x) : filtro[t] === 'En proceso' ? x.Etapa !== 'Terminado' && !!portada('P', x) : filtro[t] === 'Terminado' ? x.Etapa === 'Terminado' : lineaDe(x) === filtro[t])) && (!q || Object.values(x).join(' ').toLowerCase().includes(q))).sort((a, b) => (t === 'P' ? !!portada('P', b) - !!portada('P', a) : 0) || String(b.Actualizado).localeCompare(String(a.Actualizado)));
     const ya = new Set(); caja.replaceChildren(...l.map((x) => { const q = t === 'E' && !texto && !filtro[t] && parteDe(x.Nombre); if (!q) return tarjeta(t, x); if (ya.has(clave(q.sala))) return null; ya.add(clave(q.sala)); return tarjetaSala(q.sala, partes(q.sala)); }).filter(Boolean)); caja.hidden = !l.length; vacio.hidden = !!l.length; vacio.replaceChildren(el('p', null, q || filtro[t] ? 'Nada coincide con esa búsqueda.' : t === 'E' ? 'Todavía no hay esqueletos. Haz un despiece y guárdalo aquí.' : 'Todavía no hay productos. Haz un despiece y guárdalo aquí.')); };
   const vacio = el('div', { class: 'empty' });
   $('main').replaceChildren(...[el('div', { class: 'row sp' }, el('h1', null, t === 'E' ? 'Esqueletos' : 'Productos'), el('div', { class: 'row' }, el('a', { class: 'btn main', href: '#/despiece/N/nuevo' }, 'Hacer despiece'), el('button', { onclick: () => nuevo(t) }, 'Solo guardar fotos'))),
     el('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar', value: texto, oninput: (e) => { texto = e.target.value; pinta(); } }),
-    chips.length > 1 && el('div', { class: 'chips' }, ['', ...chips].map((c) => el('button', { 'aria-pressed': String(filtro[t] === c), onclick: () => { filtro[t] = c; lista(t); } }, c || 'Todos'))), caja, vacio].filter(Boolean));
+    chips.length > 1 && el('div', { class: 'chips' + (t === 'P' ? ' corre' : '') }, ['', ...chips].map((c) => el('button', { 'aria-pressed': String(filtro[t] === c), onclick: () => { filtro[t] = c; lista(t); } }, c || 'Todos'))), caja, vacio].filter(Boolean));
   pinta();
 }
 function sel(g, v, on, vacio = 'Sin definir') { const l = opc(g).map((o) => o.Nombre); if (v && !l.includes(v)) l.push(v); return el('select', { onchange: (e) => on(e.target.value) }, el('option', { value: '' }, vacio), l.map((n) => { const o = el('option', { value: n }, n); o.selected = n === v; return o; })); }
@@ -213,7 +216,7 @@ function cajaFoto() {
     fotosN.length > 0 && el('div', { class: 'tira' }, fotosN.map((f, i) => el('button', { class: 'im', 'aria-label': `Ver foto ${i + 1}`, onclick: () => grande(f) }, el('img', { alt: '', src: 'data:image/jpeg;base64,' + f.mini })))));
 }
 const guardaN = () => { if (!demo()) ls.set('taller_nuevo', nuevoD); };
-const direccion = (t, x) => { const m = t === 'X' ? { clave: 'X' + x, ejemplo: x, fase: 3 } : t === 'N' ? modelo(nuevoD, nuevoD, true) : t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x); return m && 'despiece.html?v=12#m=' + encodeURIComponent(JSON.stringify(m)); };
+const direccion = (t, x) => { const m = t === 'X' ? { clave: 'X' + x, ejemplo: x, fase: 3 } : t === 'N' ? modelo(nuevoD, nuevoD, true) : t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x); return m && 'despiece.html?v=13#m=' + encodeURIComponent(JSON.stringify(m)); };
 /* El visor vive en su propia caja: si se volviera a insertar en la página, se recargaría */
 function tresD(caja, t, x) {
   const src = direccion(t, x); actual = t === 'X' ? null : { t, id: x.ID };
@@ -292,7 +295,7 @@ const campo = (t, x, k, et, p = {}) => el('label', null, et, el(p.area ? 'textar
 function ficha(t, id) {
   const x = busca(t, id); if (!x) { $('main').replaceChildren(el('div', { class: 'empty' }, el('p', null, 'Esta ficha no existe o fue borrada del Sheet.'), el('a', { class: 'btn', href: t === 'E' ? '#/esqueletos' : '#/productos' }, 'Volver'))); return; }
   const g = (k) => (v) => guarda(t, id, { [k]: v }), arch = x.Estado === 'Archivado'; let izq, der;
-  const fin = [campo(t, x, 'Notas', 'Notas', { area: true }), el('button', { class: arch ? '' : 'bad', onclick: () => guarda(t, id, { Estado: arch ? 'Activo' : 'Archivado' }) }, arch ? 'Volver a activar' : 'Archivar')];
+  const fin = [campo(t, x, 'Notas', t === 'P' ? 'Descripción y notas' : 'Notas', { area: true }), el('button', { class: arch ? '' : 'bad', onclick: () => guarda(t, id, { Estado: arch ? 'Activo' : 'Archivado' }) }, arch ? 'Volver a activar' : 'Archivar')];
   if (t === 'E') {
     const pr = D.productos.filter((p) => p.IDEsqueleto === id && p.Estado !== 'Archivado');
     izq = [cajaSala(t, x, '#/'), fotos(t, x), el('div', { class: 'sec' }, el('div', { class: 'row sp' }, el('h2', null, 'Productos con este esqueleto'), el('button', { class: 'main', onclick: () => nuevo('P', id) }, 'Armar producto')), pr.length ? el('div', { class: 'grid' }, pr.map((p) => tarjeta('P', p))) : el('p', { class: 's' }, 'Ninguno todavía. Un mismo esqueleto puede tener varios, con distinta colchoneta o estilo.'))];
