@@ -40,4 +40,3 @@ dialog{border:0;border-radius:14px;padding:20px;width:min(520px,calc(100vw - 24p
 @media(max-width:860px){.shoot{padding:10px;gap:8px}.shoot .row>*{flex:1 1 130px}}
 .shoot .tira .im{width:104px}main>.sec{scroll-margin-top:120px}
 .sala{display:grid;gap:8px;background:var(--fill);border-radius:12px;padding:12px;min-width:0}.partes{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 6px}.partes>*{flex:none}.partes a{display:grid;justify-items:start;justify-content:start;line-height:1.25;color:inherit}.partes a span{font-weight:400;font-size:14px}.partes a[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff}main>.sec,.two>.sec{min-width:0}
-.chips.corre{flex-wrap:nowrap;overflow-x:auto;padding:3px 3px 6px}.chips.corre>*{flex:none}
