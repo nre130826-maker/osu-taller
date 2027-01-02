@@ -374,7 +374,7 @@ function rbox([w,h,d],r,tex,sd=0){
 function lay(g,axis){if(axis==='x')g.rotateY(Math.PI/2);if(axis==='y')g.rotateX(-Math.PI/2);return g}
 /* Mallas moldeadas en Blender: "archivo/pieza" (con "e" al final va en espejo). Mientras llegan, o si no cargan, se ve la forma sencilla */
 const MALLAS={};
-function pideMalla(f){if(MALLAS[f])return;const M=MALLAS[f]={};fetch('mallas/'+f+'.bin?v=1').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{const n=new DataView(b).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));let o=4+n;
+function pideMalla(f){if(MALLAS[f])return;const M=MALLAS[f]={};fetch('mallas/'+f+'.bin?v=2').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{const n=new DataView(b).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));let o=4+n;
   M.l=H.map(h=>{const q={...h,o};o+=(h.v*11+h.t*6+3)&~3;return q});M.b=b;if(model&&model.piezas.some(p=>p.malla&&p.malla.startsWith(f+'/')))build(model,{keep:true})}).catch(()=>{M.no=true;setTimeout(()=>delete MALLAS[f],15000)})}
 const hayMalla=p=>{if(!p.malla)return null;const[f,k]=p.malla.split('/');pideMalla(f);const M=MALLAS[f];return M.l&&M.l[parseInt(k)]?{b:M.b,h:M.l[parseInt(k)],e:k.endsWith('e')}:null};
 function malla(p,{b,h,e}){
@@ -470,7 +470,7 @@ function material(p){
  const a=p.acabado,o={color:new THREE.Color(p.color).convertSRGBToLinear(),roughness:{madera:.6,tela:.95,cuero:.45,metal:.32,espuma:1,vidrio:.08,plastico:.4}[a],metalness:a==='metal'?.65:0};
  if(a==='madera'||a==='tela'||a==='espuma'){o.map=o.bumpMap=texture(a);o.bumpScale=a==='madera'?.12:.2}
  if(a==='vidrio')Object.assign(o,{transparent:true,opacity:.42});
- if(hayMalla(p)){o.vertexColors=true;if(a==='tela'){const c=new THREE.Color(p.color).convertSRGBToLinear();return new THREE.MeshPhysicalMaterial({...o,bumpScale:.12,roughness:.82,sheen:.15,sheenRoughness:.5,sheenColor:c.lerp(new THREE.Color(1,1,1),.25)})}}
+ if(hayMalla(p)){o.vertexColors=true;o.side=THREE.DoubleSide;if(a==='tela'){const c=new THREE.Color(p.color).convertSRGBToLinear();return new THREE.MeshPhysicalMaterial({...o,bumpScale:.12,roughness:.82,sheen:.15,sheenRoughness:.5,sheenColor:c.lerp(new THREE.Color(1,1,1),.25)})}}
  return new THREE.MeshStandardMaterial(o);
 }
 

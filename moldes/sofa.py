@@ -9,7 +9,7 @@ ini=V-normales(br)*np.where(c,.1,0)[:,None];tela(br,c|((V[:,0]<66)&(V[:,1]<40)),
 a=capitone('Funda de asiento',129.5,64,15.5,[],[],0,1.3,bisel=3,canto=True,holg=1.006,pres=.12,flex=6,cuadros=18);mueve(a,(0,39.3,8.3));fin(a);T('asiento')
 # frente del carrito con canales verticales
 n=9;f=remalla(extruye('Frente de carrito',[(-65,-9),(65,-9),(65,9),(-65,9)],5,'z'),.95,1.2,3);V=verts(f);xs=np.linspace(-65,65,n+1)[1:-1];d=np.min(abs(V[:,None,0]-xs[None]),1);l=(d<.5)&(V[:,2]>1.5)
-ini=V.copy();ini[:,2]-=np.where(V[:,2]>0,1*np.exp(-(d/.9)**2),0);tela(f,l|(V[:,2]<-1.5),ini,1.006,.5,10,flex=3);suaviza(f,2);mueve(f,(0,20,37));fin(f);T('frente')
+ini=V.copy();ini[:,2]-=np.where(V[:,2]>0,.45*np.exp(-(d/.8)**2),0);tela(f,l|(V[:,2]<-1.5),ini,1.003,.12,10,flex=4);suaviza(f,1);mueve(f,(0,20,37));fin(f);T('frente')
 # cojines de espaldar
 for s in(-1,1):
     e=capitone('Cojín de espaldar' if s<0 else 'Cojín de espaldar 2',64,45,15,[],[],0,1.1,bisel=4,canto=True,holg=1.01,pres=.35,flex=4,cuadros=20);mueve(e,(0,0,0),80);mueve(e,(s*32.4,67,-21.5));fin(e)

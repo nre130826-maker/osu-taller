@@ -213,7 +213,7 @@ function cajaFoto() {
     fotosN.length > 0 && el('div', { class: 'tira' }, fotosN.map((f, i) => el('button', { class: 'im', 'aria-label': `Ver foto ${i + 1}`, onclick: () => grande(f) }, el('img', { alt: '', src: 'data:image/jpeg;base64,' + f.mini })))));
 }
 const guardaN = () => { if (!demo()) ls.set('taller_nuevo', nuevoD); };
-const direccion = (t, x) => { const m = t === 'X' ? { clave: 'X' + x, ejemplo: x, fase: 3 } : t === 'N' ? modelo(nuevoD, nuevoD, true) : t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x); return m && 'despiece.html?v=11#m=' + encodeURIComponent(JSON.stringify(m)); };
+const direccion = (t, x) => { const m = t === 'X' ? { clave: 'X' + x, ejemplo: x, fase: 3 } : t === 'N' ? modelo(nuevoD, nuevoD, true) : t === 'E' ? modelo(x) : modelo(busca('E', x.IDEsqueleto), x); return m && 'despiece.html?v=12#m=' + encodeURIComponent(JSON.stringify(m)); };
 /* El visor vive en su propia caja: si se volviera a insertar en la página, se recargaría */
 function tresD(caja, t, x) {
   const src = direccion(t, x); actual = t === 'X' ? null : { t, id: x.ID };

@@ -50,13 +50,15 @@ def mueve(o,p=(0,0,0),rx=0,ry=0):
 def espejo(o,n):
     V=verts(o);V[:,0]*=-1;F=[list(p.vertices)[::-1] for p in o.data.polygons];return obj(n,V,F)
 def liso(o):o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons));return o
-def capitone(n,w,h,g,cols,filas,hondo=4,vox=.9,bota=5.5,holg=1.05,pres=4,frunce=False,forma=None,hl=.45,bisel=4,marc=1.,corto=False,canto=False,**k):
+def capitone(n,w,h,g,cols,filas,hondo=4,vox=.9,bota=5.5,holg=1.05,pres=4,frunce=False,forma=None,hl=.45,bisel=4,marc=1.,corto=False,canto=False,fila=1.,**k):
     """Cojín acostado: x ancho, z largo, y grueso (cara buena arriba). cols/filas: posición de las costuras"""
     pol=forma or [(-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2)];o=remalla(extruye(n,pol,g,'y'),vox,bisel);V=verts(o);x,y,z=V.T;arr=(y>g*.5-1.2)
     bor=np.minimum(w/2-abs(x),h/2-abs(z));fd=np.clip((bor-1)/6,0,1);ini=V.copy();fijo=y<-g*.5+1.5;hun=np.zeros(len(V))
     dc=np.min([abs(x-c) for c in cols],0) if cols else np.full(len(V),99.);dc=np.where(z<filas[0]-vox,99.,dc) if corto else dc;df=np.min([abs(z-f) for f in filas],0) if filas else np.full(len(V),99.)
     db=np.hypot(dc,df);lin=np.minimum(dc,df)
     pr=hl*hondo*fd*marc+(1-hl)*hondo*np.exp(-(db/bota)**2);hun=pr*np.exp(-(lin/2.2)**2)+(1-hl)*hondo*np.exp(-(db/4)**2)*.25
+    if fila<1: # costuras horizontales suaves: solo se cose cerca del botón
+        q=(df<dc)&(db>2.2);hun=np.where(df<dc,hun*(fila+(1-fila)*np.exp(-(db/4)**2)),hun);lin=np.where(q,99.,lin)
     ini[:,1]-=np.where(y>0,hun*np.clip(y/(g/2),0,1),0);fijo|=arr&(lin<vox*.55)&(bor>3.5)
     if canto:fijo|=(bor<vox*.8)&(abs(y)<vox*.8) # costura del canto
     if frunce: # esquinas recogidas con elástico
@@ -111,3 +113,15 @@ def exporta(f,L):
         p=np.round((V[vi]-C)*200).astype('<i2');nn=np.round(N[vi]*127).clip(-127,127).astype('i1');tt=np.round(ton[vi]*170).clip(0,255).astype('u1');assert len(u)<65536
         H.append(dict(n=n,v=len(u),t=len(F),c=[round(float(x),2) for x in C],s=[round(float(x),2) for x in hi-lo]));b=p.tobytes()+inv.astype('<u2').tobytes()+nn.tobytes()+tt.tobytes()+(u%3).astype('u1').tobytes();D+=b+b'\0'*(-len(b)%4);print(n,len(V),len(F))
     h=json.dumps(H,ensure_ascii=False).encode();h+=b' '*(-len(h)%4);open(f,'wb').write(struct.pack('<I',len(h))+h+D);json.dump(H,open(f[:-4]+'.json','w'));print(f,(4+len(h)+len(D))//1024,'KB')
+
+def fruncido(o,w,h,g,alto=.55,paso=2.7,largo=10):
+    """Pliegues cortos del elástico en las dos puntas de adelante"""
+    V=verts(o);N=normales(o);x,y,z=V.T;lado=np.clip(1-abs(N[:,1])*1.15,0,1)
+    fx=w/2-abs(x);fz=h/2-z;s=np.where(abs(N[:,2])>abs(N[:,0]),fx,-fz);e=np.exp(-(np.hypot(np.clip(fx,0,None),np.clip(fz,0,None))/largo)**4)
+    a=alto*e*lado*np.clip(1.25-abs(y+1)/(g*.62),0,1);pon(o,V+N*(a*np.cos(2*math.pi*s/paso))[:,None]-N*(a*.5)[:,None]);return o
+def parte(o,m,n):
+    """Saca a otro objeto las caras cuyos vértices cumplen m"""
+    P=[list(p.vertices) for p in o.data.polygons];V=verts(o);A=[p for p in P if all(m[i] for i in p)];Z=[p for p in P if not all(m[i] for i in p)]
+    def hace(n,F):
+        u=sorted({i for p in F for i in p});k={v:i for i,v in enumerate(u)};return liso(obj(n,V[u],[[k[i] for i in p] for p in F]))
+    a,b=hace(o.name,Z),hace(n,A);bpy.data.objects.remove(o);return a,b
